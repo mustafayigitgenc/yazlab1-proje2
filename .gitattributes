@@ -1,0 +1,4 @@
+# Tum metin dosyalari LF satir sonu ile saklanir (konteyner icindeki betikler icin gerekli)
+* text=auto eol=lf
+*.png binary
+*.pdf binary
