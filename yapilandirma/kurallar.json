@@ -1,0 +1,51 @@
+{
+  "aciklama": "Esik tabanli karar servisinin kurallari. Kod degistirmeden buradan ayarlanir.",
+  "kavsaklar": {
+    "K1": {
+      "ana": [
+        "B",
+        "D"
+      ],
+      "yan": [
+        "K",
+        "G"
+      ]
+    },
+    "K2": {
+      "ana": [
+        "B",
+        "D"
+      ],
+      "yan": [
+        "K",
+        "G"
+      ]
+    },
+    "K3": {
+      "ana": [
+        "B",
+        "D"
+      ],
+      "yan": [
+        "K",
+        "G"
+      ]
+    }
+  },
+  "esikler": {
+    "aciklama": "doluluk = koldaki ortalama arac sayisi / kolun arac kapasitesi (0-1)",
+    "orta": 0.18,
+    "yuksek": 0.25,
+    "yuksekten_cikis": 0.15
+  },
+  "ardisik_pencere": 2,
+  "normale_donus_pencere": 6,
+  "min_kontrol_araligi_s": 180,
+  "planlar": {
+    "varsayilan": "sabit",
+    "ana_yuksek": "ana_oncelik",
+    "yan_yuksek": "yan_oncelik",
+    "ikisi_yuksek": "uzun_dongu"
+  },
+  "yumusatma_pencere": 9
+}
