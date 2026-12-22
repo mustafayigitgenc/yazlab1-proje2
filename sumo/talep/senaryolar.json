@@ -1,0 +1,145 @@
+{
+  "aciklama": "Sentetik trafik talebi. Degerler arac/saat cinsindendir; varislar Poisson surecidir ve SUMO tohumu ile tekrarlanabilir.",
+  "akimlar": {
+    "ana_BD": {
+      "nereden": "661514841#0",
+      "nereye": "656253257#6",
+      "aciklama": "GMK Bulvari bati -> dogu (K1, K2, K3)"
+    },
+    "ana_DB": {
+      "nereden": "110639157#0",
+      "nereye": "660694015#0",
+      "aciklama": "GMK Bulvari dogu -> bati (K3, K2, K1)"
+    },
+    "K1_kuzey": {
+      "nereden": "655212763#0",
+      "nereye": "655232099#1",
+      "aciklama": "Kuvayi Milliye Cad. kuzey -> guney (K1)"
+    },
+    "K1_guney": {
+      "nereden": "112937896#3",
+      "nereye": "652393384#10",
+      "aciklama": "Kuvayi Milliye Cad. guney -> kuzey (K1)"
+    },
+    "K2_kuzey_dogu": {
+      "nereden": "655204274#9",
+      "nereye": "656253257#6",
+      "aciklama": "207. Cadde -> GMK dogu (K2, K3)"
+    },
+    "K2_kuzey_bati": {
+      "nereden": "655204274#9",
+      "nereye": "660694015#0",
+      "aciklama": "207. Cadde -> GMK bati (K2, K1)"
+    },
+    "K2_donus": {
+      "nereden": "110639157#0",
+      "nereye": "-655204274#16",
+      "aciklama": "GMK dogu -> 207. Cadde (K3, K2)"
+    },
+    "K3_kuzey": {
+      "nereden": "114467150#13",
+      "nereye": "656253259",
+      "aciklama": "Ciftciler Cad. kuzey -> guney (K3)"
+    },
+    "K3_guney": {
+      "nereden": "-1063729089",
+      "nereye": "656253255",
+      "aciklama": "Ciftciler Cad. guney -> kuzey (K3)"
+    }
+  },
+  "senaryolar": {
+    "S1": {
+      "ad": "Normal trafik (baz senaryo)",
+      "talep": {
+        "ana_BD": 700,
+        "ana_DB": 650,
+        "K1_kuzey": 380,
+        "K1_guney": 350,
+        "K2_kuzey_dogu": 180,
+        "K2_kuzey_bati": 160,
+        "K2_donus": 80,
+        "K3_kuzey": 360,
+        "K3_guney": 340
+      },
+      "engeller": []
+    },
+    "S2": {
+      "ad": "Yuksek yogunluk (ana yonde ani talep artisi)",
+      "talep": {
+        "ana_BD": 1900,
+        "ana_DB": 900,
+        "K1_kuzey": 380,
+        "K1_guney": 350,
+        "K2_kuzey_dogu": 180,
+        "K2_kuzey_bati": 160,
+        "K2_donus": 80,
+        "K3_kuzey": 360,
+        "K3_guney": 340
+      },
+      "engeller": []
+    },
+    "S3": {
+      "ad": "Bozulma (serit kapanmasi ve yan yoldan yuksek katilim)",
+      "talep": {
+        "ana_BD": 800,
+        "ana_DB": 650,
+        "K1_kuzey": 380,
+        "K1_guney": 350,
+        "K2_kuzey_dogu": 380,
+        "K2_kuzey_bati": 220,
+        "K2_donus": 80,
+        "K3_kuzey": 360,
+        "K3_guney": 340
+      },
+      "engeller": [
+        {
+          "serit": "655232098#10_0",
+          "bitis_konumu_m": 300,
+          "aciklama": "K2 -> K3 arasinda, K3 dur cizgisinden hemen once sag serit kapali"
+        }
+      ]
+    }
+  },
+  "planlar": {
+    "S1": [
+      {
+        "senaryo": "S1",
+        "sure_s": 1800
+      }
+    ],
+    "S2": [
+      {
+        "senaryo": "S2",
+        "sure_s": 1800
+      }
+    ],
+    "S3": [
+      {
+        "senaryo": "S3",
+        "sure_s": 1800
+      }
+    ],
+    "akis": [
+      {
+        "senaryo": "S1",
+        "sure_s": 900
+      },
+      {
+        "senaryo": "S2",
+        "sure_s": 900
+      },
+      {
+        "senaryo": "S1",
+        "sure_s": 600
+      },
+      {
+        "senaryo": "S3",
+        "sure_s": 900
+      },
+      {
+        "senaryo": "S1",
+        "sure_s": 300
+      }
+    ]
+  }
+}

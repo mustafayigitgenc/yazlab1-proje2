@@ -1,0 +1,12 @@
+{
+  "plan": "S2",
+  "toplam_sure_s": 1800,
+  "dilimler": [
+    {
+      "senaryo": "S2",
+      "ad": "Yuksek yogunluk (ana yonde ani talep artisi)",
+      "baslangic_s": 0,
+      "bitis_s": 1800
+    }
+  ]
+}

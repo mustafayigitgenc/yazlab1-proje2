@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- talep_uret.py tarafindan uretildi. Plan: S3 -->
+<routes>
+    <vType id="otomobil" vClass="passenger" length="4.5" minGap="2.5" maxSpeed="13.89" accel="2.6" decel="4.5" sigma="0.5"/>
+    <vType id="engel" vClass="passenger" length="6.0" minGap="1.0" color="1,0,0" guiShape="truck"/>
+    <flow id="ana_BD.0" type="otomobil" begin="0" end="1800" from="661514841#0" to="656253257#6" period="exp(0.22222)" departLane="best" departSpeed="max"/>
+    <flow id="ana_DB.0" type="otomobil" begin="0" end="1800" from="110639157#0" to="660694015#0" period="exp(0.18056)" departLane="best" departSpeed="max"/>
+    <flow id="K1_kuzey.0" type="otomobil" begin="0" end="1800" from="655212763#0" to="655232099#1" period="exp(0.10556)" departLane="best" departSpeed="max"/>
+    <flow id="K1_guney.0" type="otomobil" begin="0" end="1800" from="112937896#3" to="652393384#10" period="exp(0.09722)" departLane="best" departSpeed="max"/>
+    <flow id="K2_kuzey_dogu.0" type="otomobil" begin="0" end="1800" from="655204274#9" to="656253257#6" period="exp(0.10556)" departLane="best" departSpeed="max"/>
+    <flow id="K2_kuzey_bati.0" type="otomobil" begin="0" end="1800" from="655204274#9" to="660694015#0" period="exp(0.06111)" departLane="best" departSpeed="max"/>
+    <flow id="K2_donus.0" type="otomobil" begin="0" end="1800" from="110639157#0" to="-655204274#16" period="exp(0.02222)" departLane="best" departSpeed="max"/>
+    <flow id="K3_kuzey.0" type="otomobil" begin="0" end="1800" from="114467150#13" to="656253259" period="exp(0.10000)" departLane="best" departSpeed="max"/>
+    <flow id="K3_guney.0" type="otomobil" begin="0" end="1800" from="-1063729089" to="656253255" period="exp(0.09444)" departLane="best" departSpeed="max"/>
+    <vehicle id="engel.0.0" type="engel" depart="0" departLane="0" departPos="299" departSpeed="0">
+        <route edges="655232098#10"/>
+        <stop lane="655232098#10_0" endPos="300" duration="1800"/>
+    </vehicle>
+</routes>

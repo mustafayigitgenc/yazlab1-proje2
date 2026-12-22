@@ -1,0 +1,36 @@
+{
+  "plan": "akis",
+  "toplam_sure_s": 3600,
+  "dilimler": [
+    {
+      "senaryo": "S1",
+      "ad": "Normal trafik (baz senaryo)",
+      "baslangic_s": 0,
+      "bitis_s": 900
+    },
+    {
+      "senaryo": "S2",
+      "ad": "Yuksek yogunluk (ana yonde ani talep artisi)",
+      "baslangic_s": 900,
+      "bitis_s": 1800
+    },
+    {
+      "senaryo": "S1",
+      "ad": "Normal trafik (baz senaryo)",
+      "baslangic_s": 1800,
+      "bitis_s": 2400
+    },
+    {
+      "senaryo": "S3",
+      "ad": "Bozulma (serit kapanmasi ve yan yoldan yuksek katilim)",
+      "baslangic_s": 2400,
+      "bitis_s": 3300
+    },
+    {
+      "senaryo": "S1",
+      "ad": "Normal trafik (baz senaryo)",
+      "baslangic_s": 3300,
+      "bitis_s": 3600
+    }
+  ]
+}
