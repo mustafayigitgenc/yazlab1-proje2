@@ -62,11 +62,96 @@ services:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin123}
       GF_INSTALL_PLUGINS: grafana-clickhouse-datasource
+      GF_DASHBOARDS_MIN_REFRESH_INTERVAL: 2s
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/canli_izleme.json
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB:-trafik}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-trafik}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-trafik123}
     volumes:
       - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
     depends_on:
       clickhouse:
         condition: service_healthy
+
+  # Kafka konularini (topic) acikca olusturur ve cikar.
+  kafka-init:
+    image: apache/kafka:3.8.0
+    container_name: kafka-init
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      KONULAR: "${TOPIC_ARAC:-trafik.arac} ${TOPIC_DURUM:-trafik.durum} ${TOPIC_GOSTERGE:-trafik.gostergeler} ${TOPIC_AG:-trafik.ag} ${TOPIC_KARAR:-trafik.kararlar} ${TOPIC_UYGULAMA:-trafik.uygulama}"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for konu in $$KONULAR; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists \
+            --topic $$konu --partitions 1 --replication-factor 1
+        done
+    restart: "no"
+
+  # ClickHouse tablolarini olusturur (tekrar calistirilabilir) ve cikar.
+  clickhouse-init:
+    image: clickhouse/clickhouse-server:24.8
+    container_name: clickhouse-init
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      DB: ${CLICKHOUSE_DB:-trafik}
+      KULLANICI: ${CLICKHOUSE_USER:-trafik}
+      SIFRE: ${CLICKHOUSE_PASSWORD:-trafik123}
+      KAFKA: ${KAFKA_BOOTSTRAP:-kafka:9092}
+      TOPIC_GOSTERGE: ${TOPIC_GOSTERGE:-trafik.gostergeler}
+      TOPIC_AG: ${TOPIC_AG:-trafik.ag}
+      TOPIC_UYGULAMA: ${TOPIC_UYGULAMA:-trafik.uygulama}
+      TOPIC_DURUM: ${TOPIC_DURUM:-trafik.durum}
+    volumes:
+      - ./clickhouse/sema.sql:/sema.sql:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        sed -e "s/__DB__/$$DB/g" -e "s/__KAFKA__/$$KAFKA/g" \
+            -e "s/__TOPIC_GOSTERGE__/$$TOPIC_GOSTERGE/g" -e "s/__TOPIC_AG__/$$TOPIC_AG/g" \
+            -e "s/__TOPIC_UYGULAMA__/$$TOPIC_UYGULAMA/g" -e "s/__TOPIC_DURUM__/$$TOPIC_DURUM/g" /sema.sql \
+          | clickhouse-client --host clickhouse --user "$$KULLANICI" --password "$$SIFRE" --multiquery \
+          && echo "ClickHouse semasi hazir"
+    restart: "no"
+
+  # Spark Structured Streaming: pencere tabanli akis analizi (yalnizca analiz).
+  spark:
+    build: ./spark
+    container_name: spark
+    environment:
+      KAFKA_BOOTSTRAP: ${KAFKA_BOOTSTRAP:-kafka:9092}
+      TOPIC_ARAC: ${TOPIC_ARAC:-trafik.arac}
+      TOPIC_GOSTERGE: ${TOPIC_GOSTERGE:-trafik.gostergeler}
+      TOPIC_AG: ${TOPIC_AG:-trafik.ag}
+      PENCERE_S: ${PENCERE_S:-10}
+      GEC_VERI_TOLERANSI_S: ${GEC_VERI_TOLERANSI_S:-2}
+      TETIKLEME_MS: ${TETIKLEME_MS:-1000}
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+
+  # Karar servisi: esik kurallarini uygular, sinyal plani kararini uretir (kontrol katmani).
+  karar:
+    build: ./karar
+    container_name: karar
+    environment:
+      KAFKA_BOOTSTRAP: ${KAFKA_BOOTSTRAP:-kafka:9092}
+      TOPIC_GOSTERGE: ${TOPIC_GOSTERGE:-trafik.gostergeler}
+      TOPIC_KARAR: ${TOPIC_KARAR:-trafik.kararlar}
+    volumes:
+      - ./yapilandirma:/veri/yapilandirma:ro
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
 
   # SUMO + TraCI: simulasyonu yurutur, arac verisini Kafka'ya yazar, kararlari uygular.
   simulator:
@@ -84,14 +169,20 @@ services:
       HIZ_CARPANI: ${HIZ_CARPANI:-4}
       IZLEME_MESAFESI_M: ${IZLEME_MESAFESI_M:-250}
       KAVSAKLAR: ${KAVSAKLAR:-K1,K2,K3}
-      BASLAMA_BEKLEME_S: ${BASLAMA_BEKLEME_S:-0}
+      BASLAMA_BEKLEME_S: ${BASLAMA_BEKLEME_S:-40}
       KOSU_ID: ${KOSU_ID:-}
     volumes:
       - ./sumo:/veri/sumo:ro
       - ./cikti:/veri/cikti
     depends_on:
-      kafka:
-        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      clickhouse-init:
+        condition: service_completed_successfully
+      spark:
+        condition: service_started
+      karar:
+        condition: service_started
 
 volumes:
   clickhouse_data:
