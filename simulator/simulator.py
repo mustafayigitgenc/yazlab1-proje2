@@ -48,7 +48,7 @@ BASLAMA_BEKLEME_S = float(ortam("BASLAMA_BEKLEME_S", "0"))
 CIKTI_KLASORU = Path(ortam("CIKTI_KLASORU", "/veri/cikti"))
 KOSU_ID = ortam("KOSU_ID", f"{PLAN}-{KONTROL}-t{TOHUM}-{int(time.time())}")
 # Simulasyon saniyesi 0'in karsilik geldigi an (epoch ms). Pencereler bu zamana gore kurulur.
-ZAMAN_TABANI_MS = int(ortam("ZAMAN_TABANI_MS", str(int(time.time() * 1000))))
+ZAMAN_TABANI_MS = int(ortam("ZAMAN_TABANI_MS", str(int(time.time() // 60) * 60000)))
 
 ARAC_UZUNLUGU_M = 7.0  # arac boyu + arac arasi bosluk (doluluk hesabi icin)
 
@@ -243,6 +243,10 @@ def main():
         "--time-to-teleport", "-1",
         "--no-step-log", "--no-warnings", "--duration-log.disable",
     ])
+    faz_sureleri = {
+        k: {p.programID: [f.duration for f in p.phases] for p in traci.trafficlight.getAllProgramLogics(k)}
+        for k in KAVSAKLAR
+    }
     aktif_plan = {}
     for k in KAVSAKLAR:
         traci.trafficlight.setProgram(k, BASLANGIC_PLANI)
@@ -307,10 +311,14 @@ def main():
                 k, yeni = karar["kavsak"], karar.get("plan", "")
                 onceki_plan = aktif_plan[k]
                 uygulandi = False
-                if KONTROL == "adaptif" and yeni and yeni != onceki_plan:
+                if KONTROL == "adaptif" and yeni in faz_sureleri[k] and yeni != onceki_plan:
+                    # Ayni fazdan devam edilir (sari/kirmizi atlanmaz); fazin kalan suresi
+                    # yeni plandaki sureye gore ayarlanir.
                     faz = traci.trafficlight.getPhase(k)
+                    gecen = traci.trafficlight.getSpentDuration(k)
                     traci.trafficlight.setProgram(k, yeni)
-                    traci.trafficlight.setPhase(k, faz)   # ayni fazdan devam: sari/kirmizi atlanmaz
+                    traci.trafficlight.setPhase(k, faz)
+                    traci.trafficlight.setPhaseDuration(k, max(1.0, faz_sureleri[k][yeni][faz] - gecen))
                     aktif_plan[k] = yeni
                     uygulandi = True
                     plan_degisimi += 1
@@ -322,7 +330,11 @@ def main():
                     "onceki_plan": onceki_plan, "plan": aktif_plan[k], "onerilen_plan": yeni,
                     "uygulandi": 1 if uygulandi else 0,
                     "seviye": karar.get("seviye", ""), "sebep": karar.get("sebep", ""),
+                    "ana_seviye": karar.get("ana_seviye", ""), "yan_seviye": karar.get("yan_seviye", ""),
+                    "ana_doluluk": karar.get("ana_doluluk", 0), "yan_doluluk": karar.get("yan_doluluk", 0),
+                    "pencere_bitis_ms": karar.get("pencere_bitis_ms", 0),
                     "kaynak_uretim_ms": karar.get("kaynak_uretim_ms", 0),
+                    "spark_ms": karar.get("spark_ms", 0),
                     "karar_ms": karar.get("karar_ms", 0),
                     "uygulama_ms": uygulama_ms,
                     "gecikme_ms": uygulama_ms - karar.get("kaynak_uretim_ms", uygulama_ms),

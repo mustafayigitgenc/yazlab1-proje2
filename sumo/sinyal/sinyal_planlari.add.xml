@@ -10,18 +10,26 @@
         <phase duration="2" state="rrrrrrrrrrrrrrrrrr"/>
     </tlLogic>
     <tlLogic id="K1" type="static" programID="ana_oncelik" offset="0">
-        <phase duration="60" state="GGGggrrrrGGGggrrrr"/>
+        <phase duration="55" state="GGGggrrrrGGGggrrrr"/>
         <phase duration="3" state="yyyyyrrrryyyyyrrrr"/>
         <phase duration="2" state="rrrrrrrrrrrrrrrrrr"/>
-        <phase duration="20" state="rrrrrGGggrrrrrGGgg"/>
+        <phase duration="25" state="rrrrrGGggrrrrrGGgg"/>
         <phase duration="3" state="rrrrryyyyrrrrryyyy"/>
         <phase duration="2" state="rrrrrrrrrrrrrrrrrr"/>
     </tlLogic>
     <tlLogic id="K1" type="static" programID="yan_oncelik" offset="0">
-        <phase duration="30" state="GGGggrrrrGGGggrrrr"/>
+        <phase duration="35" state="GGGggrrrrGGGggrrrr"/>
         <phase duration="3" state="yyyyyrrrryyyyyrrrr"/>
         <phase duration="2" state="rrrrrrrrrrrrrrrrrr"/>
-        <phase duration="50" state="rrrrrGGggrrrrrGGgg"/>
+        <phase duration="45" state="rrrrrGGggrrrrrGGgg"/>
+        <phase duration="3" state="rrrrryyyyrrrrryyyy"/>
+        <phase duration="2" state="rrrrrrrrrrrrrrrrrr"/>
+    </tlLogic>
+    <tlLogic id="K1" type="static" programID="uzun_dongu" offset="0">
+        <phase duration="65" state="GGGggrrrrGGGggrrrr"/>
+        <phase duration="3" state="yyyyyrrrryyyyyrrrr"/>
+        <phase duration="2" state="rrrrrrrrrrrrrrrrrr"/>
+        <phase duration="45" state="rrrrrGGggrrrrrGGgg"/>
         <phase duration="3" state="rrrrryyyyrrrrryyyy"/>
         <phase duration="2" state="rrrrrrrrrrrrrrrrrr"/>
     </tlLogic>
@@ -34,18 +42,26 @@
         <phase duration="2" state="rrrrrrrrrrrrrrrrrr"/>
     </tlLogic>
     <tlLogic id="K2" type="static" programID="ana_oncelik" offset="0">
-        <phase duration="60" state="GGGggrrrrGGGggrrrr"/>
+        <phase duration="55" state="GGGggrrrrGGGggrrrr"/>
         <phase duration="3" state="yyyyyrrrryyyyyrrrr"/>
         <phase duration="2" state="rrrrrrrrrrrrrrrrrr"/>
-        <phase duration="20" state="rrrrrGGggrrrrrGGgg"/>
+        <phase duration="25" state="rrrrrGGggrrrrrGGgg"/>
         <phase duration="3" state="rrrrryyyyrrrrryyyy"/>
         <phase duration="2" state="rrrrrrrrrrrrrrrrrr"/>
     </tlLogic>
     <tlLogic id="K2" type="static" programID="yan_oncelik" offset="0">
-        <phase duration="30" state="GGGggrrrrGGGggrrrr"/>
+        <phase duration="35" state="GGGggrrrrGGGggrrrr"/>
         <phase duration="3" state="yyyyyrrrryyyyyrrrr"/>
         <phase duration="2" state="rrrrrrrrrrrrrrrrrr"/>
-        <phase duration="50" state="rrrrrGGggrrrrrGGgg"/>
+        <phase duration="45" state="rrrrrGGggrrrrrGGgg"/>
+        <phase duration="3" state="rrrrryyyyrrrrryyyy"/>
+        <phase duration="2" state="rrrrrrrrrrrrrrrrrr"/>
+    </tlLogic>
+    <tlLogic id="K2" type="static" programID="uzun_dongu" offset="0">
+        <phase duration="65" state="GGGggrrrrGGGggrrrr"/>
+        <phase duration="3" state="yyyyyrrrryyyyyrrrr"/>
+        <phase duration="2" state="rrrrrrrrrrrrrrrrrr"/>
+        <phase duration="45" state="rrrrrGGggrrrrrGGgg"/>
         <phase duration="3" state="rrrrryyyyrrrrryyyy"/>
         <phase duration="2" state="rrrrrrrrrrrrrrrrrr"/>
     </tlLogic>
@@ -58,18 +74,26 @@
         <phase duration="2" state="rrrrrrrrrrrrrrrrrr"/>
     </tlLogic>
     <tlLogic id="K3" type="static" programID="ana_oncelik" offset="0">
-        <phase duration="60" state="rrrrGGGggrrrrGGGgg"/>
+        <phase duration="55" state="rrrrGGGggrrrrGGGgg"/>
         <phase duration="3" state="rrrryyyyyrrrryyyyy"/>
         <phase duration="2" state="rrrrrrrrrrrrrrrrrr"/>
-        <phase duration="20" state="GGggrrrrrGGggrrrrr"/>
+        <phase duration="25" state="GGggrrrrrGGggrrrrr"/>
         <phase duration="3" state="yyyyrrrrryyyyrrrrr"/>
         <phase duration="2" state="rrrrrrrrrrrrrrrrrr"/>
     </tlLogic>
     <tlLogic id="K3" type="static" programID="yan_oncelik" offset="0">
-        <phase duration="30" state="rrrrGGGggrrrrGGGgg"/>
+        <phase duration="35" state="rrrrGGGggrrrrGGGgg"/>
         <phase duration="3" state="rrrryyyyyrrrryyyyy"/>
         <phase duration="2" state="rrrrrrrrrrrrrrrrrr"/>
-        <phase duration="50" state="GGggrrrrrGGggrrrrr"/>
+        <phase duration="45" state="GGggrrrrrGGggrrrrr"/>
+        <phase duration="3" state="yyyyrrrrryyyyrrrrr"/>
+        <phase duration="2" state="rrrrrrrrrrrrrrrrrr"/>
+    </tlLogic>
+    <tlLogic id="K3" type="static" programID="uzun_dongu" offset="0">
+        <phase duration="65" state="rrrrGGGggrrrrGGGgg"/>
+        <phase duration="3" state="rrrryyyyyrrrryyyyy"/>
+        <phase duration="2" state="rrrrrrrrrrrrrrrrrr"/>
+        <phase duration="45" state="GGggrrrrrGGggrrrrr"/>
         <phase duration="3" state="yyyyrrrrryyyyrrrrr"/>
         <phase duration="2" state="rrrrrrrrrrrrrrrrrr"/>
     </tlLogic>

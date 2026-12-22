@@ -3,10 +3,11 @@
 Ag dosyasindaki varsayilan programdan hangi baglantilarin ana yola (GMK Bulvari),
 hangilerinin yan yola ait oldugu okunur; her plan icin yesil sureleri degistirilir.
 
-Planlar (dongu 90 s; sari 3 s, tum kirmizi 2 s):
-  sabit        : ana 45 s / yan 35 s   (sabit zamanli kontrolun plani)
-  ana_oncelik  : ana 60 s / yan 20 s
-  yan_oncelik  : ana 30 s / yan 50 s
+Planlar (sari 3 s, tum kirmizi 2 s):
+  sabit        : ana 45 s / yan 35 s, dongu  90 s  (sabit zamanli kontrolun plani)
+  ana_oncelik  : ana 55 s / yan 25 s, dongu  90 s
+  yan_oncelik  : ana 35 s / yan 45 s, dongu  90 s
+  uzun_dongu   : ana 65 s / yan 45 s, dongu 120 s  (iki yon de yogunken)
 
 Calistirma:
     python sinyal_uret.py
@@ -21,7 +22,7 @@ CIKTI = BURASI / "sinyal_planlari.add.xml"
 
 KAVSAKLAR = ("K1", "K2", "K3")
 ANA_YOL = "Gazi Mustafa Kemal"
-PLANLAR = {"sabit": (45, 35), "ana_oncelik": (60, 20), "yan_oncelik": (30, 50)}
+PLANLAR = {"sabit": (45, 35), "ana_oncelik": (55, 25), "yan_oncelik": (35, 45), "uzun_dongu": (65, 45)}
 SARI, TUM_KIRMIZI = 3, 2
 
 
