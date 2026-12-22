@@ -4,7 +4,8 @@ __pycache__/
 .venv/
 # Ortam
 .env
-# SUMO ciktilari
+# Kosu ciktilari
+cikti/
 *.log
 output/
 # IDE

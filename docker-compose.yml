@@ -23,6 +23,7 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_LOG_RETENTION_HOURS: 6
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
       interval: 10s
@@ -65,6 +66,31 @@ services:
       - grafana_data:/var/lib/grafana
     depends_on:
       clickhouse:
+        condition: service_healthy
+
+  # SUMO + TraCI: simulasyonu yurutur, arac verisini Kafka'ya yazar, kararlari uygular.
+  simulator:
+    build: ./simulator
+    container_name: simulator
+    environment:
+      KAFKA_BOOTSTRAP: ${KAFKA_BOOTSTRAP:-kafka:9092}
+      TOPIC_ARAC: ${TOPIC_ARAC:-trafik.arac}
+      TOPIC_DURUM: ${TOPIC_DURUM:-trafik.durum}
+      TOPIC_KARAR: ${TOPIC_KARAR:-trafik.kararlar}
+      TOPIC_UYGULAMA: ${TOPIC_UYGULAMA:-trafik.uygulama}
+      TALEP_PLANI: ${TALEP_PLANI:-akis}
+      KONTROL_MODU: ${KONTROL_MODU:-adaptif}
+      TOHUM: ${TOHUM:-1}
+      HIZ_CARPANI: ${HIZ_CARPANI:-4}
+      IZLEME_MESAFESI_M: ${IZLEME_MESAFESI_M:-250}
+      KAVSAKLAR: ${KAVSAKLAR:-K1,K2,K3}
+      BASLAMA_BEKLEME_S: ${BASLAMA_BEKLEME_S:-0}
+      KOSU_ID: ${KOSU_ID:-}
+    volumes:
+      - ./sumo:/veri/sumo:ro
+      - ./cikti:/veri/cikti
+    depends_on:
+      kafka:
         condition: service_healthy
 
 volumes:
