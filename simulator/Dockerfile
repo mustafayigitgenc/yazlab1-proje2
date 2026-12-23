@@ -14,6 +14,6 @@ COPY requirements.txt .
 RUN pip install -r requirements.txt \
     && sumo --version | head -1
 
-COPY simulator.py .
+COPY simulator.py deney.py ./
 
 CMD ["python", "simulator.py"]
