@@ -1,0 +1,829 @@
+{
+  "uid": "trafik-deney",
+  "title": "Adaptif Trafik Sinyal Kontrolü - Deneysel Karşılaştırma",
+  "tags": [
+    "trafik"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "editable": true,
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Tamamlanan deney koşusu",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT count() AS kosu FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%'))",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Uçtan uca gecikme (ortalama)",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT round(avgIf(ort_gecikme_ms, karar_sayisi > 0)) AS gecikme FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%'))",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Uçtan uca gecikme (p95)",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT round(avgIf(p95_gecikme_ms, karar_sayisi > 0)) AS p95 FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%'))",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "İşlenen kayıt / saniye (koşu başına ort.)",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 3
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT round(avg(kayit_saniye)) AS kayit FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%'))",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "Sabit zamanlı ve adaptif kontrol karşılaştırması (3 tohum ortalaması; değişim = (adaptif − sabit) / sabit)",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 3,
+        "w": 24,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT senaryo,\n round(avgIf(ort_bekleme_s, kontrol = 'sabit'), 1) AS bekleme_sabit_s, round(avgIf(ort_bekleme_s, kontrol = 'adaptif'), 1) AS bekleme_adaptif_s, round((avgIf(ort_bekleme_s, kontrol = 'adaptif') - avgIf(ort_bekleme_s, kontrol = 'sabit')) / avgIf(ort_bekleme_s, kontrol = 'sabit') * 100, 1) AS bekleme_degisim_yuzde,\n round(avgIf(ort_kuyruk_arac, kontrol = 'sabit'), 1) AS kuyruk_sabit, round(avgIf(ort_kuyruk_arac, kontrol = 'adaptif'), 1) AS kuyruk_adaptif, round((avgIf(ort_kuyruk_arac, kontrol = 'adaptif') - avgIf(ort_kuyruk_arac, kontrol = 'sabit')) / avgIf(ort_kuyruk_arac, kontrol = 'sabit') * 100, 1) AS kuyruk_degisim_yuzde,\n round(avgIf(ort_seyahat_s, kontrol = 'sabit'), 1) AS seyahat_sabit_s, round(avgIf(ort_seyahat_s, kontrol = 'adaptif'), 1) AS seyahat_adaptif_s, round((avgIf(ort_seyahat_s, kontrol = 'adaptif') - avgIf(ort_seyahat_s, kontrol = 'sabit')) / avgIf(ort_seyahat_s, kontrol = 'sabit') * 100, 1) AS seyahat_degisim_yuzde,\n round(avgIf(tamamlanan_arac, kontrol = 'sabit')) AS throughput_sabit, round(avgIf(tamamlanan_arac, kontrol = 'adaptif')) AS throughput_adaptif, round((avgIf(tamamlanan_arac, kontrol = 'adaptif') - avgIf(tamamlanan_arac, kontrol = 'sabit')) / avgIf(tamamlanan_arac, kontrol = 'sabit') * 100, 1) AS throughput_degisim_yuzde,\n round((avgIf(ort_hiz_ms, kontrol = 'adaptif') - avgIf(ort_hiz_ms, kontrol = 'sabit')) / avgIf(ort_hiz_ms, kontrol = 'sabit') * 100, 1) AS hiz_degisim_yuzde, round((avgIf(ort_durus_sayisi, kontrol = 'adaptif') - avgIf(ort_durus_sayisi, kontrol = 'sabit')) / avgIf(ort_durus_sayisi, kontrol = 'sabit') * 100, 1) AS durus_degisim_yuzde, round((avgIf(ort_co2_g, kontrol = 'adaptif') - avgIf(ort_co2_g, kontrol = 'sabit')) / avgIf(ort_co2_g, kontrol = 'sabit') * 100, 1) AS co2_degisim_yuzde\nFROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md"
+      }
+    },
+    {
+      "id": 6,
+      "type": "barchart",
+      "title": "Ortalama bekleme süresi",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT senaryo, avgIf(ort_bekleme_s, kontrol = 'sabit') AS Sabit, avgIf(ort_bekleme_s, kontrol = 'adaptif') AS Adaptif FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 1,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 1
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "senaryo",
+        "orientation": "auto",
+        "barWidth": 0.8,
+        "groupWidth": 0.7,
+        "showValue": "always",
+        "stacking": "none",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        },
+        "xTickLabelRotation": 0
+      }
+    },
+    {
+      "id": 7,
+      "type": "barchart",
+      "title": "Ortalama kuyruk uzunluğu (duran araç)",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 9,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT senaryo, avgIf(ort_kuyruk_arac, kontrol = 'sabit') AS Sabit, avgIf(ort_kuyruk_arac, kontrol = 'adaptif') AS Adaptif FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 1,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 1
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "senaryo",
+        "orientation": "auto",
+        "barWidth": 0.8,
+        "groupWidth": 0.7,
+        "showValue": "always",
+        "stacking": "none",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        },
+        "xTickLabelRotation": 0
+      }
+    },
+    {
+      "id": 8,
+      "type": "barchart",
+      "title": "Ortalama seyahat süresi",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 9,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT senaryo, avgIf(ort_seyahat_s, kontrol = 'sabit') AS Sabit, avgIf(ort_seyahat_s, kontrol = 'adaptif') AS Adaptif FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 1,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 1
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "senaryo",
+        "orientation": "auto",
+        "barWidth": 0.8,
+        "groupWidth": 0.7,
+        "showValue": "always",
+        "stacking": "none",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        },
+        "xTickLabelRotation": 0
+      }
+    },
+    {
+      "id": 9,
+      "type": "barchart",
+      "title": "Throughput (tamamlanan araç)",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT senaryo, avgIf(tamamlanan_arac, kontrol = 'sabit') AS Sabit, avgIf(tamamlanan_arac, kontrol = 'adaptif') AS Adaptif FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 1
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "senaryo",
+        "orientation": "auto",
+        "barWidth": 0.8,
+        "groupWidth": 0.7,
+        "showValue": "always",
+        "stacking": "none",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        },
+        "xTickLabelRotation": 0
+      }
+    },
+    {
+      "id": 10,
+      "type": "barchart",
+      "title": "Ortalama hız",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 16,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT senaryo, avgIf(ort_hiz_ms * 3.6, kontrol = 'sabit') AS Sabit, avgIf(ort_hiz_ms * 3.6, kontrol = 'adaptif') AS Adaptif FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "velocitykmh",
+          "decimals": 1,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 1
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "senaryo",
+        "orientation": "auto",
+        "barWidth": 0.8,
+        "groupWidth": 0.7,
+        "showValue": "always",
+        "stacking": "none",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        },
+        "xTickLabelRotation": 0
+      }
+    },
+    {
+      "id": 11,
+      "type": "barchart",
+      "title": "Ortalama duruş sayısı",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 16,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT senaryo, avgIf(ort_durus_sayisi, kontrol = 'sabit') AS Sabit, avgIf(ort_durus_sayisi, kontrol = 'adaptif') AS Adaptif FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 2,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 1
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "senaryo",
+        "orientation": "auto",
+        "barWidth": 0.8,
+        "groupWidth": 0.7,
+        "showValue": "always",
+        "stacking": "none",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        },
+        "xTickLabelRotation": 0
+      }
+    },
+    {
+      "id": 12,
+      "type": "barchart",
+      "title": "Araç başına CO₂",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT senaryo, avgIf(ort_co2_g, kontrol = 'sabit') AS Sabit, avgIf(ort_co2_g, kontrol = 'adaptif') AS Adaptif FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "massg",
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 1
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "senaryo",
+        "orientation": "auto",
+        "barWidth": 0.8,
+        "groupWidth": 0.7,
+        "showValue": "always",
+        "stacking": "none",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        },
+        "xTickLabelRotation": 0
+      }
+    },
+    {
+      "id": 13,
+      "type": "barchart",
+      "title": "Uçtan uca gecikme (ort.)",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 23,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT senaryo, avgIf(ort_gecikme_ms, kontrol = 'sabit') AS Sabit, avgIf(ort_gecikme_ms, kontrol = 'adaptif') AS Adaptif FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 1
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "senaryo",
+        "orientation": "auto",
+        "barWidth": 0.8,
+        "groupWidth": 0.7,
+        "showValue": "always",
+        "stacking": "none",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        },
+        "xTickLabelRotation": 0
+      }
+    },
+    {
+      "id": 14,
+      "type": "barchart",
+      "title": "Plan değişikliği sayısı",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 23,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT senaryo, avgIf(plan_degisimi, kontrol = 'sabit') AS Sabit, avgIf(plan_degisimi, kontrol = 'adaptif') AS Adaptif FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 1,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 1
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "senaryo",
+        "orientation": "auto",
+        "barWidth": 0.8,
+        "groupWidth": 0.7,
+        "showValue": "always",
+        "stacking": "none",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        },
+        "xTickLabelRotation": 0
+      }
+    },
+    {
+      "id": 15,
+      "type": "table",
+      "title": "Tüm koşular",
+      "description": "",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "rawSql": "SELECT senaryo, kontrol, tohum, round(ort_bekleme_s, 1) AS bekleme_s, ort_kuyruk_arac AS kuyruk, round(ort_seyahat_s, 1) AS seyahat_s, tamamlanan_arac AS throughput, round(ort_hiz_ms * 3.6, 1) AS hiz_kmh, round(ort_durus_sayisi, 2) AS durus, round(ort_co2_g) AS co2_g, plan_degisimi, round(ort_gecikme_ms) AS gecikme_ms, round(p95_gecikme_ms) AS p95_ms, round(kayit_saniye) AS kayit_sn, zaman FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) ORDER BY senaryo, tohum, kontrol",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    }
+  ],
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": []
+}
