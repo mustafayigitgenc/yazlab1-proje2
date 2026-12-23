@@ -51,7 +51,8 @@ def kafka_bekle(uretici):
 
 def main():
     kurallar = json.loads(KURALLAR_DOSYASI.read_text(encoding="utf-8"))
-    motor = KuralMotoru(kurallar)
+    motorlar = {}            # kosu_id -> KuralMotoru (ayni anda birden fazla kosu olabilir)
+    son_sim = {}             # kosu_id -> gorulen son simulasyon saniyesi
     gunluk("Kurallar yuklendi:", json.dumps({a: kurallar[a] for a in (
         "esikler", "ardisik_pencere", "normale_donus_pencere", "yumusatma_pencere",
         "min_kontrol_araligi_s", "planlar")}, ensure_ascii=False))
@@ -68,7 +69,6 @@ def main():
 
     # (kosu_id, pencere_bitis_ms) -> {kavsak: {yon: gosterge}}
     bekleyen = defaultdict(lambda: defaultdict(dict))
-    aktif_kosu = None
     son_mesaj_ms = simdi_ms()
     sayac = 0
 
@@ -82,7 +82,7 @@ def main():
             sim_s = max((g.get("sim_s", 0) for g in kollar.values()), default=None)
             if sim_s is None:
                 sim_s = max((g.get("sim_s", 0) for kk in kavsaklar.values() for g in kk.values()), default=0)
-            karar = motor.degerlendir(kavsak, kollar, sim_s)
+            karar = motorlar[kosu_id].degerlendir(kavsak, kollar, sim_s)
             tum = [g for kk in kavsaklar.values() for g in kk.values()]
             karar.update({
                 "kosu_id": kosu_id, "pencere_bitis_ms": bitis_ms, "sim_s": sim_s,
@@ -109,23 +109,23 @@ def main():
                     kavsak, yon = g["kavsak"], g["yon"]
                 except (ValueError, KeyError):
                     continue
-                if g["kosu_id"] != aktif_kosu:
-                    aktif_kosu = g["kosu_id"]
-                    motor.sifirla()
-                    gunluk("Yeni kosu:", aktif_kosu)
+                # Yeni kosu ya da ayni kimlikle bastan baslayan kosu: kural durumu sifirdan baslar.
+                if g["kosu_id"] not in motorlar or g.get("sim_s", 0) < son_sim.get(g["kosu_id"], 0) - 60:
+                    motorlar[g["kosu_id"]] = KuralMotoru(kurallar)
+                    gunluk("Yeni kosu:", g["kosu_id"])
+                son_sim[g["kosu_id"]] = g.get("sim_s", 0)
                 if kavsak in kurallar["kavsaklar"]:
                     bekleyen[anahtar][kavsak][yon] = g
                 son_mesaj_ms = simdi_ms()
                 # Daha yeni bir pencere geldiyse eskiler tamamlanmistir.
                 for eski in sorted(a for a in bekleyen if a[0] == anahtar[0] and a[1] < anahtar[1]):
                     pencereyi_isle(eski)
-            elif bekleyen and simdi_ms() - son_mesaj_ms >= SESSIZLIK_MS:
+            elif mesaj is None and bekleyen and simdi_ms() - son_mesaj_ms >= SESSIZLIK_MS:
                 for anahtar in sorted(bekleyen, key=lambda a: a[1]):
                     pencereyi_isle(anahtar)
             if time.time() - son_rapor >= 30:
                 son_rapor = time.time()
-                planlar = {k: d.plan for k, d in motor.durum.items()}
-                gunluk(f"uretilen karar={sayac} aktif planlar={planlar}")
+                gunluk(f"uretilen karar={sayac} izlenen kosu={len(motorlar)}")
     finally:
         tuketici.close()
         uretici.flush(5)
