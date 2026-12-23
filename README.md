@@ -230,6 +230,17 @@ sumo/talep/     Senaryolar ve rota dosyaları
 yapilandirma/   Karar kuralları ve MADQN ağırlıkları
 ```
 
+## Teslim dosyaları
+
+Teslimde istenen iki `.txt` dosyası (tüm kaynak kod ve GitHub bağlantısı) PowerShell'de şu betikle üretilir:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\araclar\teslim_dosyalari.ps1 -GrupNo 54
+```
+
+Dosyalar `teslim/` klasörüne yazılır.
+
 ## Yeniden üretim
 
 Ağ, sinyal planları ve rota dosyaları depoda hazırdır. Kaynaklarından yeniden üretmek için
