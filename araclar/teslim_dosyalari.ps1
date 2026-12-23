@@ -2,8 +2,9 @@
 #   teslim\<grupNo>_kaynakkod.txt : projenin tum kaynak kodlari tek dosyada
 #   teslim\<grupNo>.txt           : GitHub proje baglantisi
 #
-# Kullanim (proje klasorunde):
-#   powershell -ExecutionPolicy Bypass -File araclar\teslim_dosyalari.ps1 -GrupNo 54
+# Kullanim (proje klasorunde, PowerShell icinde):
+#   Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+#   .\araclar\teslim_dosyalari.ps1 -GrupNo 54
 
 param(
     [Parameter(Mandatory = $true)][string]$GrupNo,
@@ -21,8 +22,8 @@ if (-not $Baglanti) {
 # Kaynak kod sayilan dosyalar: git ile izlenen, asagidaki uzanti/adlara uyanlar.
 $uzantilar = @(".py", ".sql", ".yml", ".yaml", ".json", ".ps1", ".md", ".txt")
 $adlar = @("Dockerfile", ".env.example", ".gitignore", ".gitattributes")
-# Uretilmis buyuk veri dosyalari kaynak kod degildir.
-$haric = @("sumo/ag/mersin.net.xml", "sumo/osm/")
+# Uretilmis buyuk veri dosyalari (yol agi, harita verisi, egitilmis ag agirliklari) kaynak kod degildir.
+$haric = @("sumo/ag/mersin.net.xml", "sumo/osm/", "yapilandirma/madqn_agirliklar.json")
 
 $dosyalar = git ls-files | Where-Object {
     $yol = $_
