@@ -7,6 +7,6 @@ WORKDIR /uygulama
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
-COPY kural_motoru.py karar_servisi.py ./
+COPY kural_motoru.py madqn.py karar_servisi.py ./
 
 CMD ["python", "karar_servisi.py"]
