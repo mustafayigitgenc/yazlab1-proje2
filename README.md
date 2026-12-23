@@ -39,7 +39,7 @@ uygular, sinyal planını SUMO'ya yalnızca simulator servisi uygular.
 | `simulator` | SUMO'yu TraCI ile yürütür, araç kayıtlarını Kafka'ya yazar, gelen kararları uygular |
 | `kafka` | Ham veri, gösterge ve karar akışları |
 | `spark` | Kavşak ve kol bazında pencere göstergelerini hesaplar |
-| `karar` | Yoğunluk seviyesini belirler, uygun sinyal planını seçer |
+| `karar` | Yoğunluk seviyesini belirler, uygun sinyal planını seçer (eşik kuralları ve MADQN) |
 | `clickhouse` | Göstergeleri, kararları, gecikmeleri ve koşu özetlerini saklar |
 | `grafana` | Canlı izleme ve deneysel karşılaştırma panoları |
 | `kafka-init`, `clickhouse-init` | Konuları ve tabloları oluşturup çıkar |
@@ -104,6 +104,21 @@ Karar servisi her pencerede her kavşağın ana ve yan yol kollarının doluluğ
 
 Sabit zamanlı kontrolde tüm kavşaklar her zaman `sabit` planını kullanır.
 
+### Karşılaştırma yöntemi: MADQN
+
+Literatürdeki yöntemlerle karşılaştırma için MADQN (Multi-Agent DQN) eklenmiştir: her kavşağın bağımsız bir
+DQN ajanı vardır. Ajan, Spark'ın ürettiği kol göstergelerinden (dört kolun doluluğu ve duran araç oranı, aktif
+plan) 30 simülasyon saniyesinde bir dört plandan birini seçer; ödül kavşağın kuyruğunun negatifidir. Karar
+servisi her pencerede iki yöntemin kararını da yayınlar, simülatör `KONTROL_MODU` ayarına uyanı uygular.
+
+Eğitilmiş ağırlıklar `yapilandirma/madqn_agirliklar.json` dosyasındadır. Yeniden eğitmek için (SUMO, traci,
+sumolib ve numpy kurulu ortamda):
+
+```bash
+python egitim/madqn_egit.py --bolum 120
+python egitim/madqn_degerlendir.py
+```
+
 ## Çalıştırma
 
 Gereksinim: Docker Desktop (Docker Compose dahil). Başka kurulum gerekmez.
@@ -139,7 +154,7 @@ Tüm ayarlar `.env` dosyasından okunur; kod içine gömülü değer yoktur. Ba�
 | Değişken | Anlamı |
 |---|---|
 | `TALEP_PLANI` | `akis`, `S1`, `S2` veya `S3` |
-| `KONTROL_MODU` | `adaptif` veya `sabit` |
+| `KONTROL_MODU` | `adaptif` (eşik tabanlı), `sabit` veya `madqn` |
 | `TOHUM` | SUMO rastgelelik tohumu |
 | `HIZ_CARPANI` | Simülasyon hızı (1 = gerçek zaman) |
 | `PENCERE_S` | Analiz penceresi (simülasyon saniyesi) |
@@ -150,8 +165,8 @@ dosyasından değiştirilir.
 
 ## Deneyler
 
-Sabit zamanlı ve adaptif kontrol; aynı yol ağı, aynı rota dosyaları ve aynı başlangıç
-koşullarıyla, 3 senaryo × 2 kontrol × 3 tohum = 18 koşuda karşılaştırılır. Her koşu
+Sabit zamanlı, eşik tabanlı adaptif ve MADQN kontrol; aynı yol ağı, aynı rota dosyaları ve aynı
+başlangıç koşullarıyla, 3 senaryo × 3 kontrol × 3 tohum = 27 koşuda karşılaştırılır. Her koşu
 sistemin tamamından (Kafka, Spark, karar servisi) geçer.
 
 ```bash
@@ -160,7 +175,7 @@ docker compose stop simulator
 docker compose --profile deney run --rm deney
 ```
 
-Koşu sayısı kadar paralellik için `-e DENEY_PARALEL=18` eklenebilir (yaklaşık 8 dakika).
+Varsayılan paralellik 3'tür; `-e DENEY_PARALEL=14` ile 27 koşu yaklaşık 15 dakikada biter.
 
 Sonuçlar `cikti/deney_sonuclari.csv` ve `cikti/deney_ozeti.md` dosyalarına yazılır; ayrıca
 Grafana'da **Deneysel Karşılaştırma** panosunda görüntülenir.
@@ -170,27 +185,31 @@ ortalama hız, duruş sayısı, CO₂, uçtan uca gecikme ve işlenen kayıt/san
 
 ## Sonuçlar
 
-18 koşunun (3 senaryo × 2 kontrol × 3 tohum) tohum ortalamaları. Ham değerler
+27 koşunun (3 senaryo × 3 kontrol × 3 tohum) tohum ortalamaları. Ham değerler
 `sonuclar/deney_sonuclari.csv`, senaryo bazında tablolar `sonuclar/deney_ozeti.md` dosyasındadır.
 
 ![Karşılaştırma](sonuclar/karsilastirma.png)
 
-| Metrik | S1 Normal | S2 Yüksek yoğunluk | S3 Bozulma |
-|---|---|---|---|
-| Ortalama bekleme süresi | +0,2% | −25,6% | −15,9% |
-| Ortalama kuyruk uzunluğu | +0,3% | −16,5% | −4,5% |
-| Ortalama seyahat süresi | +0,2% | −6,3% | −4,3% |
-| Throughput | +0,2% | +4,1% | +1,8% |
-| Ortalama hız | −0,2% | +9,0% | +4,9% |
-| Ortalama duruş sayısı | +0,3% | −18,8% | −6,0% |
-| Araç başına CO₂ | +0,2% | −4,0% | −3,0% |
+Sabit zamanlı kontrole göre yüzde değişim (Eşik = önerilen eşik tabanlı adaptif kontrol):
 
-Değerler adaptif kontrolün sabit zamanlı kontrole göre yüzde değişimidir. Normal trafikte
-adaptif kontrol sabit planda kalır ve fark oluşmaz; yoğunluk ve bozulma senaryolarında
-bekleme, kuyruk ve duruş sayısı azalır, throughput ve hız artar.
+| Metrik | S1 Eşik | S1 MADQN | S2 Eşik | S2 MADQN | S3 Eşik | S3 MADQN |
+|---|---|---|---|---|---|---|
+| Ortalama bekleme süresi | +0,2% | −6,3% | −25,6% | −8,2% | −15,9% | −27,3% |
+| Ortalama kuyruk uzunluğu | +0,3% | −6,2% | −16,5% | −22,0% | −4,5% | −19,9% |
+| Ortalama seyahat süresi | +0,2% | −0,4% | −6,3% | −2,0% | −4,3% | −8,5% |
+| Throughput | +0,2% | −0,1% | +4,1% | −1,9% | +1,8% | +2,0% |
+| Ortalama hız | −0,2% | +0,6% | +9,0% | +1,6% | +4,9% | +8,6% |
+| Ortalama duruş sayısı | +0,3% | −0,6% | −18,8% | +3,2% | −6,0% | −13,0% |
+| Araç başına CO₂ | +0,2% | +0,3% | −4,0% | −2,5% | −3,0% | −6,9% |
+| Plan değişikliği (koşu başına) | 1,3 | 80,7 | 11,3 | 63,7 | 10,3 | 73,0 |
 
-Sistem metrikleri (tüm koşularda): uçtan uca gecikme ortalama 2,8 s, %95'lik değer 3,0 s;
-koşu başına saniyede 620 - 1090 kayıt (18 koşu aynı anda çalışırken toplam yaklaşık 15 000 kayıt/s).
+- Eşik tabanlı kontrol normal trafikte sabit planda kalır; yoğunluk ve bozulma senaryolarında bekleme,
+  kuyruk ve duruş sayısını azaltır, throughput ve hızı artırır.
+- MADQN bozulma senaryosunda en iyi sonucu verir, ancak yüksek yoğunlukta kararsızdır (bir tohumda sabit
+  kontrolden kötü) ve çok sık plan değiştirir.
+
+Sistem metrikleri: uçtan uca gecikme ortalama 2,8 s (tüm koşularda 2,76 - 2,80 s arası); koşu başına
+saniyede 620 - 1060 kayıt, 18 koşu aynı anda çalışırken toplam yaklaşık 15 000 kayıt/s.
 
 ## Klasör yapısı
 
@@ -198,6 +217,7 @@ koşu başına saniyede 620 - 1090 kayıt (18 koşu aynı anda çalışırken to
 araclar/        Yardımcı betikler
 clickhouse/     ClickHouse şeması
 docs/           Rapor ve görseller
+egitim/         MADQN eğitim ve değerlendirme betikleri
 grafana/        Veri kaynağı ve pano tanımları
 karar/          Eşik tabanlı karar servisi
 simulator/      SUMO/TraCI simülatörü ve deney koşucusu
@@ -207,7 +227,7 @@ sumo/ag/        Yol ağı ve ağı OSM'den üreten betik
 sumo/osm/       OpenStreetMap verisi
 sumo/sinyal/    Sinyal planları
 sumo/talep/     Senaryolar ve rota dosyaları
-yapilandirma/   Karar kuralları
+yapilandirma/   Karar kuralları ve MADQN ağırlıkları
 ```
 
 ## Yeniden üretim
