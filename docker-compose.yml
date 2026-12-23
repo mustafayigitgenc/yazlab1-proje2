@@ -83,7 +83,7 @@ services:
       kafka:
         condition: service_healthy
     environment:
-      KONULAR: "${TOPIC_ARAC:-trafik.arac} ${TOPIC_DURUM:-trafik.durum} ${TOPIC_GOSTERGE:-trafik.gostergeler} ${TOPIC_AG:-trafik.ag} ${TOPIC_KARAR:-trafik.kararlar} ${TOPIC_UYGULAMA:-trafik.uygulama}"
+      KONULAR: "${TOPIC_ARAC:-trafik.arac} ${TOPIC_DURUM:-trafik.durum} ${TOPIC_GOSTERGE:-trafik.gostergeler} ${TOPIC_AG:-trafik.ag} ${TOPIC_KARAR:-trafik.kararlar} ${TOPIC_UYGULAMA:-trafik.uygulama} ${TOPIC_OZET:-trafik.kosu_ozet}"
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
@@ -111,6 +111,7 @@ services:
       TOPIC_AG: ${TOPIC_AG:-trafik.ag}
       TOPIC_UYGULAMA: ${TOPIC_UYGULAMA:-trafik.uygulama}
       TOPIC_DURUM: ${TOPIC_DURUM:-trafik.durum}
+      TOPIC_OZET: ${TOPIC_OZET:-trafik.kosu_ozet}
     volumes:
       - ./clickhouse/sema.sql:/sema.sql:ro
     entrypoint: ["/bin/sh", "-c"]
@@ -118,7 +119,8 @@ services:
       - |
         sed -e "s/__DB__/$$DB/g" -e "s/__KAFKA__/$$KAFKA/g" \
             -e "s/__TOPIC_GOSTERGE__/$$TOPIC_GOSTERGE/g" -e "s/__TOPIC_AG__/$$TOPIC_AG/g" \
-            -e "s/__TOPIC_UYGULAMA__/$$TOPIC_UYGULAMA/g" -e "s/__TOPIC_DURUM__/$$TOPIC_DURUM/g" /sema.sql \
+            -e "s/__TOPIC_UYGULAMA__/$$TOPIC_UYGULAMA/g" -e "s/__TOPIC_DURUM__/$$TOPIC_DURUM/g" \
+            -e "s/__TOPIC_OZET__/$$TOPIC_OZET/g" /sema.sql \
           | clickhouse-client --host clickhouse --user "$$KULLANICI" --password "$$SIFRE" --multiquery \
           && echo "ClickHouse semasi hazir"
     restart: "no"
@@ -133,8 +135,9 @@ services:
       TOPIC_GOSTERGE: ${TOPIC_GOSTERGE:-trafik.gostergeler}
       TOPIC_AG: ${TOPIC_AG:-trafik.ag}
       PENCERE_S: ${PENCERE_S:-10}
-      GEC_VERI_TOLERANSI_S: ${GEC_VERI_TOLERANSI_S:-2}
-      TETIKLEME_MS: ${TETIKLEME_MS:-1000}
+      HIZ_CARPANI: ${HIZ_CARPANI:-4}
+      GEC_VERI_TOLERANSI_MS: ${GEC_VERI_TOLERANSI_MS:-1000}
+      TETIKLEME_MS: ${TETIKLEME_MS:-500}
     depends_on:
       kafka-init:
         condition: service_completed_successfully
@@ -156,6 +159,7 @@ services:
   # SUMO + TraCI: simulasyonu yurutur, arac verisini Kafka'ya yazar, kararlari uygular.
   simulator:
     build: ./simulator
+    image: trafik-simulator:latest
     container_name: simulator
     environment:
       KAFKA_BOOTSTRAP: ${KAFKA_BOOTSTRAP:-kafka:9092}
@@ -163,14 +167,54 @@ services:
       TOPIC_DURUM: ${TOPIC_DURUM:-trafik.durum}
       TOPIC_KARAR: ${TOPIC_KARAR:-trafik.kararlar}
       TOPIC_UYGULAMA: ${TOPIC_UYGULAMA:-trafik.uygulama}
+      TOPIC_OZET: ${TOPIC_OZET:-trafik.kosu_ozet}
       TALEP_PLANI: ${TALEP_PLANI:-akis}
       KONTROL_MODU: ${KONTROL_MODU:-adaptif}
       TOHUM: ${TOHUM:-1}
       HIZ_CARPANI: ${HIZ_CARPANI:-4}
+      PENCERE_S: ${PENCERE_S:-10}
       IZLEME_MESAFESI_M: ${IZLEME_MESAFESI_M:-250}
       KAVSAKLAR: ${KAVSAKLAR:-K1,K2,K3}
       BASLAMA_BEKLEME_S: ${BASLAMA_BEKLEME_S:-40}
       KOSU_ID: ${KOSU_ID:-}
+    volumes:
+      - ./sumo:/veri/sumo:ro
+      - ./cikti:/veri/cikti
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      clickhouse-init:
+        condition: service_completed_successfully
+      spark:
+        condition: service_started
+      karar:
+        condition: service_started
+
+  # Deney kosucusu (istege bagli): 3 senaryo x 2 kontrol x 3 tohum kosuyu calistirir.
+  #   docker compose stop simulator
+  #   docker compose --profile deney run --rm deney
+  deney:
+    # Simulator ile ayni imaji kullanir; boylece "docker compose up --build" ikisini de gunceller.
+    build: ./simulator
+    image: trafik-simulator:latest
+    container_name: deney
+    profiles: ["deney"]
+    command: ["python", "deney.py"]
+    environment:
+      KAFKA_BOOTSTRAP: ${KAFKA_BOOTSTRAP:-kafka:9092}
+      TOPIC_ARAC: ${TOPIC_ARAC:-trafik.arac}
+      TOPIC_DURUM: ${TOPIC_DURUM:-trafik.durum}
+      TOPIC_KARAR: ${TOPIC_KARAR:-trafik.kararlar}
+      TOPIC_UYGULAMA: ${TOPIC_UYGULAMA:-trafik.uygulama}
+      TOPIC_OZET: ${TOPIC_OZET:-trafik.kosu_ozet}
+      IZLEME_MESAFESI_M: ${IZLEME_MESAFESI_M:-250}
+      KAVSAKLAR: ${KAVSAKLAR:-K1,K2,K3}
+      DENEY_SENARYOLAR: ${DENEY_SENARYOLAR:-S1,S2,S3}
+      DENEY_KONTROLLER: ${DENEY_KONTROLLER:-sabit,adaptif}
+      DENEY_TOHUMLAR: ${DENEY_TOHUMLAR:-1,2,3}
+      DENEY_PARALEL: ${DENEY_PARALEL:-3}
+      HIZ_CARPANI: ${HIZ_CARPANI:-4}
+      PENCERE_S: ${PENCERE_S:-10}
     volumes:
       - ./sumo:/veri/sumo:ro
       - ./cikti:/veri/cikti
