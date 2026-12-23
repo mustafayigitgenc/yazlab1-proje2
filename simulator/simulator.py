@@ -4,6 +4,7 @@ karar servisinden gelen sinyal plani kararlarini SUMO'ya uygular.
 Veri akisi:
     SUMO --TraCI--> bu servis --> Kafka (TOPIC_ARAC, TOPIC_DURUM)
     Kafka (TOPIC_KARAR) --> bu servis --TraCI--> SUMO  --> Kafka (TOPIC_UYGULAMA)
+    Kosu bitince ozet metrikler --> Kafka (TOPIC_OZET) ve cikti klasoru
 
 Tum ayarlar ortam degiskenlerinden okunur (bkz. .env.example).
 """
@@ -13,6 +14,7 @@ import os
 import signal
 import sys
 import time
+import uuid
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -32,6 +34,7 @@ TOPIC_ARAC = ortam("TOPIC_ARAC", "trafik.arac")
 TOPIC_DURUM = ortam("TOPIC_DURUM", "trafik.durum")
 TOPIC_KARAR = ortam("TOPIC_KARAR", "trafik.kararlar")
 TOPIC_UYGULAMA = ortam("TOPIC_UYGULAMA", "trafik.uygulama")
+TOPIC_OZET = ortam("TOPIC_OZET", "trafik.kosu_ozet")
 
 SUMO_KLASORU = Path(ortam("SUMO_KLASORU", "/veri/sumo"))
 AG_DOSYASI = ortam("SUMO_AG", "ag/mersin.net.xml")
@@ -47,8 +50,12 @@ DURUM_ARALIGI_S = int(ortam("DURUM_ARALIGI_S", "5"))
 BASLAMA_BEKLEME_S = float(ortam("BASLAMA_BEKLEME_S", "0"))
 CIKTI_KLASORU = Path(ortam("CIKTI_KLASORU", "/veri/cikti"))
 KOSU_ID = ortam("KOSU_ID", f"{PLAN}-{KONTROL}-t{TOHUM}-{int(time.time())}")
-# Simulasyon saniyesi 0'in karsilik geldigi an (epoch ms). Pencereler bu zamana gore kurulur.
-ZAMAN_TABANI_MS = int(ortam("ZAMAN_TABANI_MS", str(int(time.time() // 60) * 60000)))
+PENCERE_S = int(ortam("PENCERE_S", "10"))               # analiz penceresi (simulasyon saniyesi)
+# Olay zamani: simulasyon zamani, hiz carpani ile duvar saatine olceklenir. Boylece
+# olay zamani gercek zamanla birlikte ilerler ve ayni anda/art arda calisan kosularin
+# kayitlari Spark tarafinda "gec veri" sayilmaz.
+ADIM_MS = 1000.0 / HIZ_CARPANI if HIZ_CARPANI > 0 else 1000.0
+PENCERE_MS = PENCERE_S * ADIM_MS
 
 ARAC_UZUNLUGU_M = 7.0  # arac boyu + arac arasi bosluk (doluluk hesabi icin)
 
@@ -82,7 +89,8 @@ class Yayinci:
         })
         self.tuketici = Consumer({
             "bootstrap.servers": KAFKA_BOOTSTRAP,
-            "group.id": f"simulator-{KOSU_ID}",
+            # Her surec kendi tuketici grubunu kullanir: eski kararlar asla yeniden okunmaz.
+            "group.id": f"simulator-{KOSU_ID}-{uuid.uuid4().hex[:8]}",
             "auto.offset.reset": "latest",
             "enable.auto.commit": True,
         })
@@ -257,14 +265,20 @@ def main():
     durdur = {"istek": False}
     signal.signal(signal.SIGTERM, lambda *_: durdur.update(istek=True))
 
-    duvar_baslangic = time.time()
-    son_rapor = duvar_baslangic
+    # Simulasyon saniyesi 0, bir pencere sinirina denk gelecek sekilde baslatilir.
+    zaman_tabani_ms = int(math.ceil(time.time() * 1000 / PENCERE_MS) * PENCERE_MS)
+    duvar_baslangic = zaman_tabani_ms / 1000 if HIZ_CARPANI > 0 else time.time()
+    son_rapor = time.time()
     plan_degisimi = 0
+    gecikmeler = []          # uctan uca gecikme ornekleri (ms)
+    kuyruk_toplami = 0       # izlenen kollarda duran arac sayisinin adimlara gore toplami
+    adim_sayisi = 0
+    sim_s = 0
     try:
         while not durdur["istek"]:
             traci.simulationStep()
             sim_s = int(traci.simulation.getTime())
-            zaman_ms = ZAMAN_TABANI_MS + sim_s * 1000
+            zaman_ms = zaman_tabani_ms + round(sim_s * ADIM_MS)
             uretim_ms = simdi_ms()
             senaryo = senaryo_bul(sim_s - 1)
 
@@ -292,6 +306,8 @@ def main():
                 else:
                     onceki_kol.pop(arac, None)
                 hiz = v[tc.VAR_SPEED]
+                if kavsak and hiz < 0.1:
+                    kuyruk_toplami += 1
                 yayinci.gonder(TOPIC_ARAC, {
                     **ortak, "tur": "arac", "arac_id": arac, "kavsak": kavsak, "yon": yon,
                     "hiz": round(hiz, 2), "bekleme_s": round(v[tc.VAR_WAITING_TIME], 1),
@@ -303,6 +319,8 @@ def main():
                 kavsak, yon = onceki_kol.pop(arac)
                 yayinci.gonder(TOPIC_ARAC, {**ortak, "tur": "gecis", "arac_id": arac,
                                             "kavsak": kavsak, "yon": yon}, kavsak)
+
+            adim_sayisi += 1
 
             # Karar servisinden gelen kararlari uygula.
             for karar in yayinci.kararlari_al():
@@ -324,6 +342,8 @@ def main():
                     plan_degisimi += 1
                     gunluk(f"[t={sim_s}s] {k}: {onceki_plan} -> {yeni} ({karar.get('sebep', '')})")
                 uygulama_ms = simdi_ms()
+                if karar.get("kaynak_uretim_ms"):
+                    gecikmeler.append(uygulama_ms - karar["kaynak_uretim_ms"])
                 yayinci.gonder(TOPIC_UYGULAMA, {
                     "kosu_id": KOSU_ID, "kontrol": KONTROL, "senaryo": senaryo,
                     "sim_s": sim_s, "zaman_ms": zaman_ms, "kavsak": k,
@@ -362,17 +382,25 @@ def main():
                     time.sleep(kalan)
     finally:
         traci.close()
-        yayinci.kapat()
 
     sure = time.time() - duvar_baslangic
+    gecikmeler.sort()
     ozet = {
         "kosu_id": KOSU_ID, "plan": PLAN, "kontrol": KONTROL, "tohum": TOHUM,
+        "hiz_carpani": HIZ_CARPANI, "bitis_ms": simdi_ms(),
         "simulasyon_s": sim_s, "duvar_saati_s": round(sure, 1),
         "gonderilen_kayit": yayinci.gonderilen,
         "kayit_saniye": round(yayinci.gonderilen / sure, 1) if sure else 0,
         "plan_degisimi": plan_degisimi,
+        "ort_kuyruk_arac": round(kuyruk_toplami / adim_sayisi, 2) if adim_sayisi else 0,
+        "karar_sayisi": len(gecikmeler),
+        "ort_gecikme_ms": round(sum(gecikmeler) / len(gecikmeler)) if gecikmeler else 0,
+        "p95_gecikme_ms": gecikmeler[int(len(gecikmeler) * 0.95)] if gecikmeler else 0,
+        "en_yuksek_gecikme_ms": gecikmeler[-1] if gecikmeler else 0,
         **tripinfo_ozeti(tripinfo_yolu),
     }
+    yayinci.gonder(TOPIC_OZET, ozet, KOSU_ID)
+    yayinci.kapat()
     (CIKTI_KLASORU / f"{KOSU_ID}.ozet.json").write_text(
         json.dumps(ozet, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     gunluk("Kosu bitti:", json.dumps(ozet, ensure_ascii=False))
