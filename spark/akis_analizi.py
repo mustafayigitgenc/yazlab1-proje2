@@ -12,6 +12,7 @@ Bu is yalnizca analiz yapar; sinyal kararlari ayri bir serviste (karar) uretilir
 Tum ayarlar ortam degiskenlerinden okunur.
 """
 import os
+import time
 
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
@@ -28,17 +29,23 @@ KAFKA_BOOTSTRAP = ortam("KAFKA_BOOTSTRAP", "kafka:9092")
 TOPIC_ARAC = ortam("TOPIC_ARAC", "trafik.arac")
 TOPIC_GOSTERGE = ortam("TOPIC_GOSTERGE", "trafik.gostergeler")
 TOPIC_AG = ortam("TOPIC_AG", "trafik.ag")
-PENCERE_S = int(ortam("PENCERE_S", "10"))
-GEC_VERI_TOLERANSI_S = int(ortam("GEC_VERI_TOLERANSI_S", "2"))
-TETIKLEME_MS = int(ortam("TETIKLEME_MS", "1000"))
-KONTROL_NOKTASI = ortam("KONTROL_NOKTASI", "/tmp/spark-kontrol-noktasi")
+PENCERE_S = int(ortam("PENCERE_S", "10"))                 # pencere uzunlugu (simulasyon saniyesi)
+HIZ_CARPANI = float(ortam("HIZ_CARPANI", "1"))            # simulasyonun gercek zamana gore hizi
+# Simulator olay zamanini hiz carpaniyla duvar saatine olcekler; pencere de ayni olcekle kurulur.
+PENCERE_MS = int(PENCERE_S * 1000 / HIZ_CARPANI) if HIZ_CARPANI > 0 else PENCERE_S * 1000
+PENCERE = f"{PENCERE_MS} milliseconds"
+GEC_VERI_TOLERANSI_MS = int(ortam("GEC_VERI_TOLERANSI_MS", "1000"))
+TETIKLEME_MS = int(ortam("TETIKLEME_MS", "500"))
+# Her baslatmada yeni bir kontrol noktasi kullanilir: onceki oturumun filigrani (watermark)
+# ve ofsetleri devralinmaz, is her zaman Kafka'daki en yeni kayitlardan baslar.
+KONTROL_NOKTASI = ortam("KONTROL_NOKTASI", f"/tmp/spark-kontrol-noktasi/{int(time.time())}")
 KAFKA_PAKETI = ortam("KAFKA_PAKETI", "org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.3")
 
 SEMA = StructType([
     StructField("kosu_id", StringType()),
     StructField("tur", StringType()),            # arac | gecis
     StructField("sim_s", IntegerType()),
-    StructField("zaman_ms", LongType()),         # simulasyon zamani (olay zamani)
+    StructField("zaman_ms", LongType()),         # olay zamani (hiz carpaniyla olceklenmis sim. zamani)
     StructField("uretim_ms", LongType()),        # kaydin SUMO'dan alindigi duvar saati
     StructField("arac_id", StringType()),
     StructField("kavsak", StringType()),
@@ -59,14 +66,14 @@ def ayristir(ham):
         .where(F.col("kosu_id").isNotNull() & F.col("zaman_ms").isNotNull())
         # sim_s anindaki kayit (sim_s-1, sim_s] araligini temsil eder; pencereye oyle yerlessin.
         .withColumn("zaman", ((F.col("zaman_ms") - 1) / 1000).cast("timestamp"))
-        .withWatermark("zaman", f"{GEC_VERI_TOLERANSI_S} seconds")
+        .withWatermark("zaman", f"{GEC_VERI_TOLERANSI_MS} milliseconds")
     )
 
 
 def _pencere_sutunlari():
     return [
-        (F.unix_timestamp(F.col("pencere.start")) * 1000).alias("pencere_baslangic_ms"),
-        (F.unix_timestamp(F.col("pencere.end")) * 1000).alias("pencere_bitis_ms"),
+        F.unix_millis(F.col("pencere.start")).alias("pencere_baslangic_ms"),
+        F.unix_millis(F.col("pencere.end")).alias("pencere_bitis_ms"),
         F.lit(PENCERE_S).alias("pencere_s"),
     ]
 
@@ -76,7 +83,7 @@ def kol_gostergeleri(kayitlar):
     arac = F.col("tur") == "arac"
     ozet = (
         kayitlar.where(F.col("kavsak") != "")
-        .groupBy("kosu_id", F.window("zaman", f"{PENCERE_S} seconds").alias("pencere"), "kavsak", "yon")
+        .groupBy("kosu_id", F.window("zaman", PENCERE).alias("pencere"), "kavsak", "yon")
         .agg(
             F.sum(F.when(arac, 1).otherwise(0)).alias("arac_ornek"),
             F.sum(F.when(arac, F.col("duruyor")).otherwise(0)).alias("duran_ornek"),
@@ -107,7 +114,7 @@ def ag_gostergeleri(kayitlar):
     """Tum ag bazinda pencere gostergeleri."""
     arac = F.col("tur") == "arac"
     ozet = (
-        kayitlar.groupBy("kosu_id", F.window("zaman", f"{PENCERE_S} seconds").alias("pencere"))
+        kayitlar.groupBy("kosu_id", F.window("zaman", PENCERE).alias("pencere"))
         .agg(
             F.sum(F.when(arac, 1).otherwise(0)).alias("arac_ornek"),
             F.sum(F.when(arac, F.col("duruyor")).otherwise(0)).alias("duran_ornek"),
@@ -174,7 +181,7 @@ def main():
     kafkaya_yaz(kol_gostergeleri(kayitlar), TOPIC_GOSTERGE, "kol_gostergeleri")
     kafkaya_yaz(ag_gostergeleri(kayitlar), TOPIC_AG, "ag_gostergeleri")
     print(f"Akis analizi basladi: {TOPIC_ARAC} -> {TOPIC_GOSTERGE}, {TOPIC_AG} "
-          f"(pencere {PENCERE_S} s, tolerans {GEC_VERI_TOLERANSI_S} s)", flush=True)
+          f"(pencere {PENCERE_S} sim. s = {PENCERE_MS} ms, tolerans {GEC_VERI_TOLERANSI_MS} ms)", flush=True)
     spark.streams.awaitAnyTermination()
 
 
