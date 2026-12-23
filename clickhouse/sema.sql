@@ -160,3 +160,54 @@ SETTINGS kafka_broker_list = '__KAFKA__', kafka_topic_list = '__TOPIC_DURUM__',
 CREATE MATERIALIZED VIEW IF NOT EXISTS __DB__.mv_durum TO __DB__.durum AS
 SELECT fromUnixTimestamp64Milli(toInt64(uretim_ms)) AS zaman, *
 FROM __DB__.kafka_durum;
+
+-- 5) Kosu ozetleri: her kosunun sonunda simulatorun yayinladigi metrikler --------------
+--    Ayni kosu tekrar calistirilirsa son kayit gecerlidir (sorgularda FINAL kullanilir).
+CREATE TABLE IF NOT EXISTS __DB__.kosu_ozetleri
+(
+    zaman                DateTime64(3),
+    kosu_id              String,
+    plan                 LowCardinality(String),
+    kontrol              LowCardinality(String),
+    tohum                UInt32,
+    hiz_carpani          Float32,
+    simulasyon_s         UInt32,
+    duvar_saati_s        Float32,
+    gonderilen_kayit     UInt64,
+    kayit_saniye         Float32,
+    plan_degisimi        UInt32,
+    ort_kuyruk_arac      Float32,
+    karar_sayisi         UInt32,
+    ort_gecikme_ms       Float32,
+    p95_gecikme_ms       Float32,
+    en_yuksek_gecikme_ms Float32,
+    toplam_arac          UInt32,
+    tamamlanan_arac      UInt32,
+    ort_bekleme_s        Float32,
+    ort_seyahat_s        Float32,
+    ort_zaman_kaybi_s    Float32,
+    ort_durus_sayisi     Float32,
+    ort_hiz_ms           Float32,
+    ort_co2_g            Float32,
+    bitis_ms             UInt64
+)
+ENGINE = ReplacingMergeTree(bitis_ms) ORDER BY kosu_id;
+
+CREATE TABLE IF NOT EXISTS __DB__.kafka_kosu_ozetleri
+(
+    kosu_id String, plan String, kontrol String, tohum UInt32, hiz_carpani Float32,
+    simulasyon_s UInt32, duvar_saati_s Float32, gonderilen_kayit UInt64, kayit_saniye Float32,
+    plan_degisimi UInt32, ort_kuyruk_arac Float32, karar_sayisi UInt32, ort_gecikme_ms Float32,
+    p95_gecikme_ms Float32, en_yuksek_gecikme_ms Float32, toplam_arac UInt32, tamamlanan_arac UInt32,
+    ort_bekleme_s Float32, ort_seyahat_s Float32, ort_zaman_kaybi_s Float32, ort_durus_sayisi Float32,
+    ort_hiz_ms Float32, ort_co2_g Float32, bitis_ms UInt64
+)
+ENGINE = Kafka
+SETTINGS kafka_broker_list = '__KAFKA__', kafka_topic_list = '__TOPIC_OZET__',
+         kafka_group_name = 'clickhouse-ozet', kafka_format = 'JSONEachRow',
+         kafka_flush_interval_ms = 1000, kafka_skip_broken_messages = 1000,
+         input_format_skip_unknown_fields = 1;
+
+CREATE MATERIALIZED VIEW IF NOT EXISTS __DB__.mv_kosu_ozetleri TO __DB__.kosu_ozetleri AS
+SELECT fromUnixTimestamp64Milli(toInt64(bitis_ms)) AS zaman, *
+FROM __DB__.kafka_kosu_ozetleri;
