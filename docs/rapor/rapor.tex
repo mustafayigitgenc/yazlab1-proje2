@@ -1,0 +1,378 @@
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[a4paper,top=18mm,bottom=20mm,left=15mm,right=15mm,columnsep=6mm]{geometry}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{turkish}
+\setmainfont{DejaVu Serif}[Scale=0.88]
+\setsansfont{DejaVu Sans}[Scale=0.86]
+\setmonofont{DejaVu Sans Mono}[Scale=0.8]
+\usepackage{graphicx,booktabs,tabularx,caption,float,xcolor,enumitem,titlesec,microtype}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../}{../../sonuclar/}}
+\captionsetup{font=small,labelfont=bf,labelsep=period}
+\renewcommand{\figurename}{Şekil}
+\renewcommand{\tablename}{Tablo}
+\renewcommand{\refname}{Kaynakça}
+\titleformat{\section}{\normalfont\large\bfseries\sffamily}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries\sffamily}{\thesubsection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{9pt}{4pt}
+\titlespacing*{\subsection}{0pt}{7pt}{3pt}
+\setlist{nosep,leftmargin=1.3em}
+\setlength{\parskip}{3pt}\setlength{\parindent}{0pt}
+\newcommand{\kod}[1]{\texttt{#1}}
+\sloppy
+
+\begin{document}
+\twocolumn[
+\begin{center}
+{\LARGE\bfseries\sffamily Gerçek Zamanlı Büyük Veri Tabanlı\\[2pt] Adaptif Trafik Sinyal Kontrol Sistemi\par}
+\vspace{8pt}
+{\large Yazılım Geliştirme Laboratuvarı I -- Proje II \quad·\quad Grup 54\par}
+\vspace{8pt}
+\begin{tabular}{c@{\hspace{18mm}}c}
+\textbf{Mustafa Yiğit Genç} & \textbf{İbrahim Akkuş}\\
+241307022 & 241307056
+\end{tabular}
+\end{center}
+\vspace{4pt}
+\begin{center}\begin{minipage}{0.9\textwidth}\small
+\textbf{Özet.} Bu çalışmada, Mersin'de Gazi Mustafa Kemal Bulvarı üzerindeki üç bağlantılı sinyalize kavşağı
+SUMO'da modelleyen ve sinyal planlarını gerçek zamanlı trafik durumuna göre uyarlayan kapalı çevrim bir sistem
+geliştirilmiştir. Araç verisi TraCI ile alınıp Apache Kafka'ya yazılmakta, Spark Structured Streaming ile kısa
+zaman pencerelerinde işlenmekte, eşik tabanlı ayrı bir karar servisi uygun sinyal planını seçmekte ve karar yine
+TraCI ile simülasyona uygulanmaktadır. Göstergeler ClickHouse'ta saklanıp Grafana ile izlenmektedir. Sabit
+zamanlı ve adaptif kontrol; üç senaryo, üç tohum ve aynı başlangıç koşullarıyla toplam 18 koşuda
+karşılaştırılmıştır. Adaptif kontrol ortalama bekleme süresini yüksek yoğunluk senaryosunda \%25,6, bozulma
+senaryosunda \%15,9 azaltmış; normal trafikte fark oluşturmamıştır. Verinin SUMO'dan alınmasından kararın
+SUMO'ya uygulanmasına kadar geçen uçtan uca gecikme ortalama 2,8 saniyedir.
+\end{minipage}\end{center}
+\vspace{10pt}
+]
+
+\section{Problem Tanımı}
+Sabit zamanlı sinyal kontrolünde yeşil süreleri önceden belirlenir ve trafik değişse de aynı kalır. Talep bir yönde
+aniden arttığında ya da bir şerit kapandığında bu plan yetersiz kalır; bir kavşakta biriken kuyruk komşu
+kavşakları da etkiler. Bu projenin amacı, birbirine bağlı kavşakların durumunu akan veriden gerçek zamanlı
+izleyen ve sinyal planını bu duruma göre otomatik değiştiren bir sistem kurmak ve bu yaklaşımın sabit zamanlı
+kontrole göre ne kazandırdığını ölçmektir.
+
+Projede karmaşık bir yapay zekâ modeli kullanılmamıştır; hedef, büyük veri bileşenlerini (Kafka, Spark,
+ClickHouse, Grafana) tek bir akışta birleştirip Docker Compose ile tek yerden yönetilebilen, tekrar üretilebilir
+bir kapalı çevrim kontrol prototipi oluşturmaktır.
+
+\section{Seçilen Konum ve Yol Ağı}
+Konum olarak Mersin şehir merkezinde Gazi Mustafa Kemal (GMK) Bulvarı seçilmiştir. Bulvar üzerinde art arda
+gelen üç sinyalize kavşak modellenmiştir (Şekil~\ref{fig:ag}):
+
+\begin{itemize}
+\item \textbf{K1}: GMK Bulvarı $\times$ Kuvayi Milliye Caddesi
+\item \textbf{K2}: GMK Bulvarı $\times$ Çakmak Caddesi / 207.~Cadde
+\item \textbf{K3}: GMK Bulvarı $\times$ Çiftçiler Caddesi
+\end{itemize}
+
+K1--K2 arası 379~m, K2--K3 arası 321~m'dir. Bulvar her yönde iki, yan yollar birer şerittir. Yol geometrisi
+OpenStreetMap'ten alınmış ve \kod{netconvert} ile SUMO ağına dönüştürülmüştür; ağ 71 kenar ve 42 düğüm içerir.
+Dönüşüm \kod{sumo/ag/ag\_olustur.py} betiğiyle tekrar üretilebilir.
+
+\textbf{Sadeleştirmeler.} K1 ve K3 gerçekte küçük sinyalize dönel kavşaklardır; modelde her birinin düğümleri
+tek bir sinyalize kavşakta birleştirilmiştir. Yalnızca ana ve toplayıcı yollar ağa alınmış, şehir içi hız sınırı
+50~km/sa olarak uygulanmıştır. Trafik talebi gerçek sayım verisi değil, sentetiktir.
+
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{ag_haritasi.png}
+\caption{Simülasyon ağı ve K1, K2, K3 kavşakları (veri: © OpenStreetMap katkıcıları).}\label{fig:ag}
+\end{figure}
+
+\section{Trafik Senaryoları}
+Üç senaryo tanımlanmıştır (Tablo~\ref{tab:senaryo}). Talep, akım başına araç/saat cinsinden
+\kod{sumo/talep/senaryolar.json} dosyasında tutulur; varışlar Poisson sürecidir ve SUMO tohumuyla tekrarlanabilir.
+
+\begin{table}[t]
+\caption{Senaryolara göre trafik talebi (araç/saat).}\label{tab:senaryo}
+\centering\small
+\begin{tabularx}{\columnwidth}{@{}Xrrr@{}}
+\toprule
+Akım & S1 & S2 & S3\\
+\midrule
+GMK batı $\rightarrow$ doğu & 700 & \textbf{1900} & 800\\
+GMK doğu $\rightarrow$ batı & 650 & \textbf{900} & 650\\
+K1 yan yollar (kuzey / güney) & 380 / 350 & 380 / 350 & 380 / 350\\
+K2 yan yol (207. Cadde) & 340 & 340 & \textbf{600}\\
+K3 yan yollar (kuzey / güney) & 360 / 340 & 360 / 340 & 360 / 340\\
+GMK $\rightarrow$ 207. Cadde dönüşü & 80 & 80 & 80\\
+\midrule
+Şerit kapanması & -- & -- & K2 $\rightarrow$ K3\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{itemize}
+\item \textbf{S1 -- Normal:} dengeli ve akıcı trafik; baz senaryo.
+\item \textbf{S2 -- Yüksek yoğunluk:} bulvarın batı--doğu yönünde ani talep artışı (zirve saat etkisi).
+\item \textbf{S3 -- Bozulma:} K2 ile K3 arasında, K3 dur çizgisinin hemen öncesinde sağ şerit duran bir araçla
+kapatılır (yerel kapasite azalması) ve K2'de yan yoldan katılım yaklaşık iki katına çıkar.
+\end{itemize}
+
+Deneylerde her senaryo 1800~s ayrı ayrı koşulur. Canlı gösterim için ayrıca tek bir akış dosyası (\kod{akis})
+hazırlanmıştır: S1 $\rightarrow$ S2 $\rightarrow$ S1 $\rightarrow$ S3 $\rightarrow$ S1 sırasıyla 3600~s.
+
+\section{Sistem Mimarisi}
+Sistem Şekil~\ref{fig:mimari}'deki servislerden oluşur ve tümü tek bir \kod{docker compose up} komutuyla başlar.
+Tüm ayarlar \kod{.env} dosyasından okunur.
+
+\begin{figure*}[t]
+\centering\includegraphics[width=0.92\textwidth]{mimari.png}
+\caption{Sistem mimarisi ve veri akışı. Düz oklar veri akışını, mor hat sinyal planı geri beslemesini,
+kesikli hat saklama akışını gösterir.}\label{fig:mimari}
+\end{figure*}
+
+\textbf{Simülatör.} SUMO'yu TraCI ile 1~s adımlarla yürütür. Her adımda her araç için bir kayıt üretir: hız,
+bekleme süresi, durup durmadığı, CO$_2$ emisyonu ve aracın yaklaşmakta olduğu kavşak ile kol (yön). Bir araç,
+önündeki ilk sinyalin dur çizgisine 250~m'den yakınsa o kola atanır; dur çizgisini geçtiğinde ayrıca bir
+\emph{geçiş} kaydı üretilir. Kayıtlar \kod{trafik.arac} konusuna yazılır.
+
+\textbf{Kafka.} Altı konu açıkça tanımlanmıştır: ham araç verisi, Spark'ın kol ve ağ göstergeleri, kararlar,
+uygulanan kararlar, kavşak durumu ve koşu özetleri.
+
+\textbf{Spark Structured Streaming.} Yalnızca analiz yapar. Kayıtları olay zamanına göre 10 simülasyon saniyelik
+pencerelerde gruplar ve her kavşağın her kolu için şu göstergeleri üretir: ortalama araç sayısı, kuyruk uzunluğu
+(duran araç sayısı), ortalama ve en uzun bekleme süresi, ortalama hız, doluluk ve geçen araç sayısı. Doluluk,
+koldaki ortalama araç sayısının kolun araç kapasitesine (şerit sayısı $\times$ 250~m / 7~m) oranıdır.
+Geç gelen veri için 1~s filigran (watermark) kullanılır; pencere tamamlandığında sonuç tek seferde yayınlanır.
+
+\textbf{Karar servisi.} Spark'tan ayrı bir Python servisidir; göstergeleri okur, Bölüm~\ref{sec:esik}'deki
+kuralları uygular ve her pencerede her kavşak için bir karar yayınlar.
+
+\textbf{Kontrol.} Simülatör kararı okur ve TraCI ile sinyal programını değiştirir. Geçiş sırasında kavşak
+bulunduğu fazda kalır ve fazın kalan süresi yeni plana göre ayarlanır; böylece sarı ve tüm-kırmızı fazları atlanmaz.
+
+\textbf{ClickHouse ve Grafana.} ClickHouse, Kafka konularını doğrudan Kafka tablo motoruyla okur ve
+materialized view'larla kalıcı tablolara yazar. Grafana'da iki pano vardır: canlı izleme ve deneysel karşılaştırma.
+
+\textbf{Simülasyon hızı.} Simülasyon gerçek zamanın 4 katı hızda yürütülür. Olay zamanı bu çarpanla duvar saatine
+ölçeklenir; bu nedenle 10 simülasyon saniyelik pencere 2,5 gerçek saniyeye karşılık gelir. Böylece olay zamanı
+gerçek zamanla birlikte ilerler ve aynı anda çalışan koşuların kayıtları birbirine göre geç kalmış sayılmaz.
+
+\section{Sinyal Planları ve Eşik Mantığı}\label{sec:esik}
+\subsection{Önceden tanımlı planlar}
+Her kavşak için dört plan tanımlıdır (Tablo~\ref{tab:plan}). Sabit zamanlı kontrolde her zaman \kod{sabit}
+planı kullanılır; bu plan, ön denemelerde S1 senaryosunda denenen dağılımlar arasında en düşük beklemeyi vermiştir.
+
+\begin{table}[t]
+\caption{Sinyal planları (sarı 3~s, tüm kırmızı 2~s).}\label{tab:plan}
+\centering\small
+\begin{tabularx}{\columnwidth}{@{}Xrrr@{}}
+\toprule
+Plan & Ana yol yeşil & Yan yol yeşil & Döngü\\
+\midrule
+\kod{sabit} & 45 s & 35 s & 90 s\\
+\kod{ana\_oncelik} & 55 s & 25 s & 90 s\\
+\kod{yan\_oncelik} & 35 s & 45 s & 90 s\\
+\kod{uzun\_dongu} & 65 s & 45 s & 120 s\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Yoğunluk seviyeleri}
+Hocanın belirttiği temel parametre araç sayısıdır; bu nedenle seviye, araç sayısına dayanan \emph{doluluk}
+göstergesinden belirlenir. Her kavşakta kollar iki gruba ayrılır: ana yol (bulvarın iki kolu) ve yan yol. Grubun
+doluluğu, kolları arasındaki en yüksek değerdir.
+
+Tek bir pencerenin doluluğu sinyal döngüsüyle birlikte dalgalanır (kırmızıda yükselir, yeşilde boşalır). İlk
+denemelerde bu dalgalanma sürekli plan değişimine yol açmıştır. Bu yüzden seviye, son 9 pencerenin (90~s, bir
+döngü) hareketli ortalamasından hesaplanır.
+
+Eşikler, sabit zamanlı kontrol altında ölçülen doluluk dağılımından belirlenmiştir (Tablo~\ref{tab:kalib}).
+Normal trafikte hareketli ortalama doluluk 0,12 civarındadır ve en yüksek 0,23'e çıkar; S2'de ana yolda, S3'te
+K2'nin yan yolunda ortanca değer 0,26 ile 0,37 arasındadır. Yüksek eşiği bu iki durumu ayıran 0,25 olarak
+seçilmiştir.
+
+\begin{table}[t]
+\caption{Sabit zamanlı kontrolde hareketli ortalama doluluk (tohum 1).}\label{tab:kalib}
+\centering\small
+\begin{tabularx}{\columnwidth}{@{}Xrrr@{}}
+\toprule
+Durum & Ortanca & \%90 & En yüksek\\
+\midrule
+S1, tüm kollar & 0,12 & 0,15--0,19 & 0,20--0,23\\
+S2, ana yol (K1 / K2 / K3) & 0,26 / 0,35 / 0,37 & 0,28--0,42 & 0,30--0,44\\
+S3, K2 yan yol & 0,33 & 0,72 & 0,81\\
+S3, K3 ana yol & 0,21 & 0,49 & 0,54\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{itemize}
+\item \textbf{Düşük:} doluluk $<$ 0,18 \quad \textbf{Orta:} 0,18--0,25 \quad \textbf{Yüksek:} $\geq$ 0,25
+\end{itemize}
+
+\subsection{Karar kuralları}
+\begin{itemize}
+\item \textbf{Ardışık pencere:} bir grubun yüksek seviyesi 2 ardışık pencere sürerse plan değişikliği önerilir.
+\item \textbf{Plan seçimi:} ana yol yüksek ise \kod{ana\_oncelik}; yan yol yüksek ise \kod{yan\_oncelik};
+ikisi de yüksek ise \kod{uzun\_dongu}; yoğunluk normale dönünce \kod{sabit}.
+\item \textbf{Hysteresis:} yüksek seviyeden çıkmak için doluluğun 0,15'in altına inmesi ve iki grubun da 6
+ardışık pencere yüksek olmaması gerekir. Giriş (0,25) ve çıkış (0,15) eşiklerinin farklı olması, eşik çevresinde
+gidip gelmeyi önler.
+\item \textbf{Minimum kontrol aralığı:} bir kavşakta iki plan değişikliği arasında en az 180~s (iki döngü)
+beklenir.
+\end{itemize}
+
+Kuralların tamamı \kod{yapilandirma/kurallar.json} dosyasından okunur; kod değiştirmeden ayarlanabilir.
+
+\section{Deney Ortamı}
+\begin{itemize}
+\item \textbf{Donanım:} Windows 11, 16~GB bellek, 28 iş parçacıklı işlemci; Docker Desktop (WSL~2).
+\item \textbf{Yazılım:} SUMO 1.29, Apache Kafka 3.8 (KRaft), PySpark 3.5.3 (yerel kip), ClickHouse 24.8,
+Grafana 11.2, Python 3.11.
+\item \textbf{Tasarım:} 3 senaryo $\times$ 2 kontrol $\times$ 3 tohum = 18 koşu; her koşu 1800 simülasyon
+saniyesi, 4 kat hız.
+\item \textbf{Eşit koşullar:} aynı senaryo ve tohumda sabit ve adaptif koşular aynı yol ağını, aynı rota
+dosyasını ve aynı SUMO tohumunu kullanır. Sabit koşular da aynı veri hattından geçer; yalnızca gelen kararlar
+uygulanmaz.
+\end{itemize}
+
+Her koşu sistemin tamamından (Kafka, Spark, karar servisi) geçer; kararlar gerçek gecikmeyle uygulanır. 18 koşu
+aynı anda çalıştırılmış, her koşuya ayrı bir kimlik verilmiştir. Trafik metrikleri SUMO'nun araç bazlı
+\kod{tripinfo} çıktısından hesaplanır; koşu sonunda hâlâ yolda olan araçlar ortalamalara dahildir, throughput ise
+yalnızca varışına ulaşan araçları sayar. Koşular \kod{docker compose --profile deney run deney} komutuyla
+tekrar üretilebilir.
+
+\section{Sonuçlar}
+\subsection{Trafik performansı}
+Tablo~\ref{tab:sonuc} ve Şekil~\ref{fig:karsilastirma} üç tohumun ortalamasını verir.
+
+\begin{table*}[t]
+\caption{Sabit zamanlı ve adaptif kontrolün karşılaştırması (3 tohum ortalaması).
+Değişim = (adaptif $-$ sabit) / sabit.}\label{tab:sonuc}
+\centering\small
+\begin{tabular}{@{}l rrr rrr rrr@{}}
+\toprule
+ & \multicolumn{3}{c}{S1 -- Normal} & \multicolumn{3}{c}{S2 -- Yüksek yoğunluk} & \multicolumn{3}{c}{S3 -- Bozulma}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(l){8-10}
+Metrik & Sabit & Adaptif & Değişim & Sabit & Adaptif & Değişim & Sabit & Adaptif & Değişim\\
+\midrule
+Ortalama bekleme süresi (s) & 25,6 & 25,7 & +0,2\% & 45,5 & 33,8 & \textbf{$-$25,6\%} & 51,3 & 43,1 & \textbf{$-$15,9\%}\\
+Ortalama kuyruk uzunluğu (araç) & 21,9 & 21,9 & +0,3\% & 48,2 & 40,3 & $-$16,5\% & 41,5 & 39,6 & $-$4,5\%\\
+Ortalama seyahat süresi (s) & 173,6 & 174,0 & +0,2\% & 224,0 & 209,8 & $-$6,3\% & 216,2 & 206,8 & $-$4,3\%\\
+Throughput (tamamlanan araç) & 1416 & 1419 & +0,2\% & 1840 & 1915 & +4,1\% & 1497 & 1524 & +1,8\%\\
+Ortalama hız (km/sa) & 34,8 & 34,7 & $-$0,2\% & 29,5 & 32,2 & +9,0\% & 27,9 & 29,3 & +4,9\%\\
+Ortalama duruş sayısı & 1,31 & 1,32 & +0,3\% & 2,07 & 1,68 & $-$18,8\% & 2,26 & 2,13 & $-$6,0\%\\
+Araç başına CO$_2$ (g) & 352 & 352 & +0,2\% & 455 & 437 & $-$4,0\% & 420 & 407 & $-$3,0\%\\
+\midrule
+Plan değişikliği (koşu başına) & 0 & 1,3 & & 0 & 11,3 & & 0 & 10,3 & \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+\centering\includegraphics[width=0.97\textwidth]{karsilastirma.png}
+\caption{Senaryo bazında sabit zamanlı ve adaptif kontrol. Çubuklar 3 tohum ortalamasını, dikey çizgiler tohumlar
+arasındaki en düşük ve en yüksek değeri gösterir.}\label{fig:karsilastirma}
+\end{figure*}
+
+Tohum bazında ortalama bekleme süreleri Tablo~\ref{tab:tohum}'dadır. S2 ve S3'te adaptif kontrol altı koşunun
+altısında da sabit kontrolden iyidir; kazanç \%12 ile \%31 arasında değişir.
+
+\begin{table}[t]
+\caption{Tohum bazında ortalama bekleme süresi (s).}\label{tab:tohum}
+\centering\small
+\begin{tabularx}{\columnwidth}{@{}Xrrrr@{}}
+\toprule
+Senaryo / tohum & Sabit & Adaptif & Değişim & Plan değ.\\
+\midrule
+S1 / 1 & 25,9 & 25,9 & 0,0\% & 0\\
+S1 / 2 & 24,9 & 24,7 & $-$0,8\% & 2\\
+S1 / 3 & 26,0 & 26,3 & +1,4\% & 2\\
+\midrule
+S2 / 1 & 38,9 & 28,3 & $-$27,4\% & 7\\
+S2 / 2 & 42,2 & 35,2 & $-$16,5\% & 12\\
+S2 / 3 & 55,5 & 38,0 & $-$31,4\% & 15\\
+\midrule
+S3 / 1 & 46,9 & 38,8 & $-$17,3\% & 14\\
+S3 / 2 & 48,9 & 43,0 & $-$12,1\% & 9\\
+S3 / 3 & 58,1 & 47,6 & $-$18,1\% & 8\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Sistem performansı}
+\begin{itemize}
+\item \textbf{Uçtan uca gecikme:} verinin SUMO'dan alınmasından kararın SUMO'ya uygulanmasına kadar geçen süre
+18 koşunun tamamında ortalama 2,78--2,80~s, \%95'lik değer 3,0~s'dir. Bunun yaklaşık 2,3~s'si Spark çıkışına
+kadardır (filigran bekleme süresi ve mikro-yığın aralığı); kalan kısım karar servisi ve simülatör adımıdır.
+4 kat hızda bu gecikme yaklaşık 11 simülasyon saniyesine karşılık gelir.
+\item \textbf{İşlenen kayıt:} koşu başına ortalama 620 (S1), 840 (S3) ve 1070 (S2) kayıt/saniye; 18 koşu aynı
+anda çalışırken toplam yaklaşık 15~000 kayıt/saniye.
+\item \textbf{Süreklilik:} koşular sırasında yapılan bir dakikalık kontrolde beklenen 1296 kararın (18 koşu
+$\times$ 3 kavşak $\times$ 24 pencere) tamamı üretilmiştir.
+\end{itemize}
+
+\subsection{Canlı izleme}
+Şekil~\ref{fig:pano1} ve~\ref{fig:pano2}, \kod{akis} dosyası çalışırken Grafana panosundan alınmıştır. Üst
+bölümde aktif senaryo, her kavşağın yoğunluk seviyesi ve seçili planı; zaman çizelgelerinde plan değişiklikleri
+ve seviye geçişleri; alt bölümde eşik çizgileriyle birlikte doluluk ve uçtan uca gecikme görülür. S2 başladıktan
+kısa süre sonra kavşaklar yüksek seviyeye çıkmakta ve plan değiştirmektedir.
+
+\begin{figure*}[t]
+\centering\includegraphics[width=0.9\textwidth]{pano_ust.png}
+\caption{Canlı izleme panosu, üst bölüm: aktif senaryo, kavşak seviyeleri, seçili planlar, kuyruk ve bekleme.}\label{fig:pano1}
+\end{figure*}
+\begin{figure*}[t]
+\centering\includegraphics[width=0.9\textwidth]{pano_orta.png}
+\caption{Canlı izleme panosu, orta bölüm: plan ve seviye zaman çizelgeleri, eşik çizgili doluluk grafikleri ve
+uçtan uca gecikme.}\label{fig:pano2}
+\end{figure*}
+
+\section{Tartışma}
+\textbf{Adaptif kontrol neden S2'de iyi?} S2'de talep bulvarın tek yönünde 700'den 1900 araç/saate çıkar. Sabit plan
+ana yola döngünün yarısını verir ve bu yön doygunluğa ulaşır. Adaptif kontrol ana yolun doluluğunu yüksek olarak
+algılar ve \kod{ana\_oncelik} planına geçerek ana yol yeşilini 45~s'den 55~s'ye çıkarır (\%22 daha uzun yeşil). Sonuç olarak bekleme \%25,6, duruş sayısı \%18,8 azalmış, throughput \%4,1 artmıştır.
+
+\textbf{S3'te kazanç neden daha küçük?} S3'te sorun iki yerdedir: K2'nin yan yolunda talep artar, K3'ün batı
+kolunda kapasite düşer. Kavşaklar birbirinden bağımsız karar verir ve kural yalnızca yeşil sürelerini yeniden
+dağıtabilir; kapanan şeridin kaybettirdiği kapasiteyi geri getiremez. Bekleme \%15,9 azalırken kuyruk uzunluğu yalnızca \%4,5 azalmıştır.
+
+\textbf{S1'de neden fark yok?} Normal trafikte doluluk eşiğin altında kalır ve adaptif kontrol \kod{sabit}
+planda kalır. İki tohumda kısa süreli ikişer plan değişikliği olmuş, etkisi $\pm$\%1,5 içinde kalmıştır. Bu,
+sabit planın normal trafik için zaten uygun olduğunu ve eşiklerin gereksiz müdahaleye yol açmadığını gösterir.
+
+\textbf{Sınırlamalar.}
+\begin{itemize}
+\item Kural tepkiseldir: yoğunluğu oluştuktan sonra algılar. Hareketli ortalama, ardışık pencere şartı ve veri
+hattı gecikmesi birlikte, talep artışı ile plan değişikliği arasında bir gecikme oluşturur.
+\item Plan değişikliği sayısı yüksektir (S2 ve S3'te 30 dakikada 10--11). Öncelik bir gruba verildiğinde diğer
+grubun doluluğu yükselmekte ve planlar arasında gidip gelinmektedir. Canlı akışta S2 bittikten sonra kalan
+kuyruklar nedeniyle kavşakların bir süre yüksek seviyede kaldığı da gözlenmiştir.
+\item Kavşaklar arası eşgüdüm (yeşil dalga, ofset ayarı) yoktur; her kavşak yalnızca kendi kollarına bakar.
+\item Sonuçlar üç tohuma ve 30 dakikalık koşulara dayanır; tohumlar arası fark büyüktür (S2'de sabit kontrolün
+beklemesi 38,9--55,5~s). Talep sentetiktir ve K1 ile K3 sadeleştirilerek modellenmiştir; bulgular gerçek yol
+için doğrudan genellenemez.
+\item Simülasyon 4 kat hızlı yürütüldüğünden 2,8~s'lik gecikme simülasyonda 11~s'ye karşılık gelir; gerçek
+zamanlı çalışmada gecikmenin trafiğe etkisi daha küçük olacaktır.
+\end{itemize}
+
+\section{Sonuç}
+SUMO, Kafka, Spark Structured Streaming, ClickHouse ve Grafana'dan oluşan, Docker Compose ile tek komutla
+başlatılan kapalı çevrim bir trafik sinyal kontrol prototipi geliştirilmiştir. Analiz, karar ve kontrol
+katmanları ayrı servislerdir; yapılandırma kod dışında tutulmuştur. Eşik tabanlı adaptif kontrol, sabit zamanlı
+kontrole göre yüksek yoğunlukta bekleme süresini \%25,6, bozulma senaryosunda \%15,9 azaltmış, normal trafikte
+performansı değiştirmemiştir. Uçtan uca gecikme ortalama 2,8~s'dir. Gelecek çalışma olarak kavşaklar arası
+eşgüdüm, plan değişikliklerini azaltacak kural iyileştirmeleri ve literatürdeki çok etmenli pekiştirmeli öğrenme
+yöntemleriyle (MADQN, QMIX, MAPPO) karşılaştırma yapılabilir.
+
+\begin{thebibliography}{9}\small
+\bibitem{sumo} P. A. Lopez vd., ``Microscopic Traffic Simulation using SUMO,'' \emph{IEEE Intelligent
+Transportation Systems Conference (ITSC)}, 2018.
+\bibitem{kafka} J. Kreps, N. Narkhede, J. Rao, ``Kafka: A Distributed Messaging System for Log Processing,''
+\emph{NetDB Workshop}, 2011.
+\bibitem{ss} M. Armbrust vd., ``Structured Streaming: A Declarative API for Real-Time Applications in Apache
+Spark,'' \emph{ACM SIGMOD}, 2018.
+\bibitem{spark} M. Zaharia vd., ``Apache Spark: A Unified Engine for Big Data Processing,''
+\emph{Communications of the ACM}, 59(11), 2016.
+\bibitem{webster} F. V. Webster, ``Traffic Signal Settings,'' Road Research Technical Paper No. 39, 1958.
+\bibitem{osm} OpenStreetMap katkıcıları, \emph{OpenStreetMap}, \url{https://www.openstreetmap.org}.
+\bibitem{ch} ClickHouse belgeleri, \url{https://clickhouse.com/docs}.
+\bibitem{grafana} Grafana belgeleri, \url{https://grafana.com/docs}.
+\end{thebibliography}
+\end{document}

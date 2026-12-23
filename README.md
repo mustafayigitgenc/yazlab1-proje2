@@ -27,6 +27,10 @@ OpenStreetMap ──> SUMO / TraCI ──> simulator ──> Kafka (trafik.arac)
 Kafka (gostergeler, ag, uygulama, durum, kosu_ozet) ──> ClickHouse ──> Grafana
 ```
 
+![Sistem mimarisi](docs/mimari.png)
+
+Ayrıntılı açıklama, eşiklerin belirlenme mantığı ve tartışma için: [proje raporu](docs/rapor.pdf).
+
 Katmanlar birbirinden ayrıdır: Spark yalnızca analiz yapar, karar servisi yalnızca kural
 uygular, sinyal planını SUMO'ya yalnızca simulator servisi uygular.
 
@@ -193,7 +197,7 @@ koşu başına saniyede 620 - 1090 kayıt (18 koşu aynı anda çalışırken to
 ```
 araclar/        Yardımcı betikler
 clickhouse/     ClickHouse şeması
-docs/           Görseller
+docs/           Rapor ve görseller
 grafana/        Veri kaynağı ve pano tanımları
 karar/          Eşik tabanlı karar servisi
 simulator/      SUMO/TraCI simülatörü ve deney koşucusu
