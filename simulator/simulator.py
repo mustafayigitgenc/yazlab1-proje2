@@ -40,7 +40,9 @@ SUMO_KLASORU = Path(ortam("SUMO_KLASORU", "/veri/sumo"))
 AG_DOSYASI = ortam("SUMO_AG", "ag/mersin.net.xml")
 SINYAL_DOSYASI = ortam("SUMO_SINYAL", "sinyal/sinyal_planlari.add.xml")
 PLAN = ortam("TALEP_PLANI", "akis")                      # akis | S1 | S2 | S3
-KONTROL = ortam("KONTROL_MODU", "adaptif")               # sabit | adaptif
+KONTROL = ortam("KONTROL_MODU", "adaptif")               # sabit | adaptif (esik) | madqn
+# Karar servisi her pencerede iki yontemle karar yayinlar; bu kosu hangisini dinleyecek?
+KARAR_YONTEMI = "madqn" if KONTROL == "madqn" else "esik"
 TOHUM = int(ortam("TOHUM", "1"))
 HIZ_CARPANI = float(ortam("HIZ_CARPANI", "1"))           # 1 = gercek zaman, 0 = olabildigince hizli
 IZLEME_MESAFESI_M = float(ortam("IZLEME_MESAFESI_M", "250"))
@@ -326,10 +328,12 @@ def main():
             for karar in yayinci.kararlari_al():
                 if karar.get("kosu_id") != KOSU_ID or karar.get("kavsak") not in aktif_plan:
                     continue
+                if karar.get("yontem", "esik") != KARAR_YONTEMI:
+                    continue
                 k, yeni = karar["kavsak"], karar.get("plan", "")
                 onceki_plan = aktif_plan[k]
                 uygulandi = False
-                if KONTROL == "adaptif" and yeni in faz_sureleri[k] and yeni != onceki_plan:
+                if KONTROL != "sabit" and yeni in faz_sureleri[k] and yeni != onceki_plan:
                     # Ayni fazdan devam edilir (sari/kirmizi atlanmaz); fazin kalan suresi
                     # yeni plandaki sureye gore ayarlanir.
                     faz = traci.trafficlight.getPhase(k)

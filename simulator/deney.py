@@ -1,7 +1,7 @@
 """Deney kosucusu: senaryo x kontrol x tohum kombinasyonlarini calistirir ve ozetler.
 
 Her kosu ayri bir simulator surecidir ve sistemin tamamindan (Kafka, Spark, karar
-servisi) gecer. Ayni senaryo ve tohumda sabit ve adaptif kosular ayni yol agini,
+servisi) gecer. Ayni senaryo ve tohumda sabit, esik tabanli (adaptif) ve MADQN kosulari ayni yol agini,
 ayni rota dosyasini ve ayni baslangic kosullarini kullanir.
 
 Ciktilar (CIKTI_KLASORU altinda):
@@ -24,7 +24,8 @@ def ortam(ad, varsayilan):
 
 
 SENARYOLAR = ortam("DENEY_SENARYOLAR", "S1,S2,S3").split(",")
-KONTROLLER = ortam("DENEY_KONTROLLER", "sabit,adaptif").split(",")
+KONTROLLER = ortam("DENEY_KONTROLLER", "sabit,adaptif,madqn").split(",")
+KONTROL_ADI = {"sabit": "Sabit", "adaptif": "Esik", "madqn": "MADQN"}
 TOHUMLAR = [int(t) for t in ortam("DENEY_TOHUMLAR", "1,2,3").split(",")]
 PARALEL = int(ortam("DENEY_PARALEL", "3"))
 HIZ = ortam("HIZ_CARPANI", "4")   # Spark penceresiyle tutarli olmasi icin ortak ayar
@@ -88,24 +89,28 @@ def ozet_yaz(sonuclar):
         yazici.writeheader()
         yazici.writerows(sorted(sonuclar, key=lambda s: s["kosu_id"]))
 
+    digerleri = [k for k in KONTROLLER if k != "sabit"]
     satir = ["# Deney ozeti", "",
-             f"Her deger {len(TOHUMLAR)} tohumun ortalamasidir. Degisim = (adaptif - sabit) / sabit.", ""]
+             f"Her deger {len(TOHUMLAR)} tohumun ortalamasidir. Degisim = (yontem - sabit) / sabit.", ""]
     for senaryo in SENARYOLAR:
         grup = {k: [s for s in sonuclar if s["senaryo"] == senaryo and s["kontrol"] == k] for k in KONTROLLER}
-        satir += [f"## {senaryo}", "", "| Metrik | Birim | Sabit | Adaptif | Degisim | Yorum |", "|---|---|---|---|---|---|"]
-        for alan, baslik, birim, dusuk_iyi in METRIKLER:
-            sabit, adaptif = ortalama(grup.get("sabit", []), alan), ortalama(grup.get("adaptif", []), alan)
-            degisim, yorum = "-", "-"
-            if sabit and adaptif is not None:
-                oran = (adaptif - sabit) / sabit * 100
-                degisim = f"{oran:+.1f}%"
-                iyilesme = -oran if dusuk_iyi else oran
-                yorum = "iyilesme" if iyilesme > 1 else "kotulesme" if iyilesme < -1 else "degisim yok"
-            satir.append(f"| {baslik} | {birim} | {bicim(sabit)} | {bicim(adaptif)} | {degisim} | {yorum} |")
-        satir += ["", "| Sistem metrigi | Birim | Sabit | Adaptif |", "|---|---|---|---|"]
-        for alan, baslik, birim in SISTEM:
-            satir.append(f"| {baslik} | {birim} | {bicim(ortalama(grup.get('sabit', []), alan))} "
-                         f"| {bicim(ortalama(grup.get('adaptif', []), alan))} |")
+        baslik = ["Metrik", "Birim", "Sabit"]
+        for k in digerleri:
+            baslik += [KONTROL_ADI.get(k, k), "Degisim"]
+        satir += [f"## {senaryo}", "", "| " + " | ".join(baslik) + " |", "|" + "---|" * len(baslik)]
+        for alan, ad, birim, _dusuk_iyi in METRIKLER:
+            sabit = ortalama(grup.get("sabit", []), alan)
+            hucre = [ad, birim, bicim(sabit)]
+            for k in digerleri:
+                deger = ortalama(grup.get(k, []), alan)
+                degisim = f"{(deger - sabit) / sabit * 100:+.1f}%" if sabit and deger is not None else "-"
+                hucre += [bicim(deger), degisim]
+            satir.append("| " + " | ".join(hucre) + " |")
+        satir += ["", "| Sistem metrigi | Birim | " + " | ".join(KONTROL_ADI.get(k, k) for k in KONTROLLER) + " |",
+                  "|" + "---|" * (2 + len(KONTROLLER))]
+        for alan, ad, birim in SISTEM:
+            satir.append(f"| {ad} | {birim} | "
+                         + " | ".join(bicim(ortalama(grup.get(k, []), alan)) for k in KONTROLLER) + " |")
         satir.append("")
     (CIKTI / "deney_ozeti.md").write_text("\n".join(satir) + "\n", encoding="utf-8")
     print("\n".join(satir))
@@ -119,8 +124,17 @@ def main():
     with ThreadPoolExecutor(max_workers=PARALEL) as havuz:
         sonuclar = [s for s in havuz.map(lambda i: kos(*i), isler) if s]
     print(f"Tum kosular bitti: {len(sonuclar)}/{len(isler)} basarili, {(time.time() - bas) / 60:.1f} dk", flush=True)
-    if sonuclar:
-        ozet_yaz(sonuclar)
+    # Ozet, bu deney kimligine ait tum kosulardan uretilir; boylece ayni DENEY_ID ile sonradan
+    # eklenen kosular (or. yalnizca yeni bir kontrol yontemi) onceki kosularla birlestirilir.
+    tumu = []
+    for yol in sorted(CIKTI.glob(f"{ON_EK}-*-{DENEY_ID}.ozet.json")):
+        ozet = json.loads(yol.read_text(encoding="utf-8"))
+        ozet["senaryo"] = ozet["kosu_id"].split("-")[1]
+        tumu.append(ozet)
+    if tumu:
+        global KONTROLLER
+        KONTROLLER = [k for k in ("sabit", "adaptif", "madqn") if any(s["kontrol"] == k for s in tumu)]
+        ozet_yaz(tumu)
     return 0 if len(sonuclar) == len(isler) else 1
 
 
