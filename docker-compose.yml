@@ -193,6 +193,7 @@ services:
   # Deney kosucusu (istege bagli): 3 senaryo x 2 kontrol x 3 tohum kosuyu calistirir.
   #   docker compose stop simulator
   #   docker compose --profile deney run --rm deney
+  # 3 senaryo x 3 kontrol (sabit, adaptif, madqn) x 3 tohum = 27 kosu.
   deney:
     # Simulator ile ayni imaji kullanir; boylece "docker compose up --build" ikisini de gunceller.
     build: ./simulator
@@ -210,7 +211,7 @@ services:
       IZLEME_MESAFESI_M: ${IZLEME_MESAFESI_M:-250}
       KAVSAKLAR: ${KAVSAKLAR:-K1,K2,K3}
       DENEY_SENARYOLAR: ${DENEY_SENARYOLAR:-S1,S2,S3}
-      DENEY_KONTROLLER: ${DENEY_KONTROLLER:-sabit,adaptif}
+      DENEY_KONTROLLER: ${DENEY_KONTROLLER:-sabit,adaptif,madqn}
       DENEY_TOHUMLAR: ${DENEY_TOHUMLAR:-1,2,3}
       DENEY_PARALEL: ${DENEY_PARALEL:-3}
       HIZ_CARPANI: ${HIZ_CARPANI:-4}

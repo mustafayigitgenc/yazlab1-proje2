@@ -207,7 +207,7 @@
     {
       "id": 5,
       "type": "table",
-      "title": "Sabit zamanlı ve adaptif kontrol karşılaştırması (3 tohum ortalaması; değişim = (adaptif − sabit) / sabit)",
+      "title": "Sabit zamanlı, eşik tabanlı adaptif ve MADQN karşılaştırması (3 tohum ortalaması; yüzde = sabite göre değişim)",
       "description": "",
       "datasource": {
         "type": "grafana-clickhouse-datasource",
@@ -228,7 +228,7 @@
           "editorType": "sql",
           "format": 1,
           "queryType": "table",
-          "rawSql": "SELECT senaryo,\n round(avgIf(ort_bekleme_s, kontrol = 'sabit'), 1) AS bekleme_sabit_s, round(avgIf(ort_bekleme_s, kontrol = 'adaptif'), 1) AS bekleme_adaptif_s, round((avgIf(ort_bekleme_s, kontrol = 'adaptif') - avgIf(ort_bekleme_s, kontrol = 'sabit')) / avgIf(ort_bekleme_s, kontrol = 'sabit') * 100, 1) AS bekleme_degisim_yuzde,\n round(avgIf(ort_kuyruk_arac, kontrol = 'sabit'), 1) AS kuyruk_sabit, round(avgIf(ort_kuyruk_arac, kontrol = 'adaptif'), 1) AS kuyruk_adaptif, round((avgIf(ort_kuyruk_arac, kontrol = 'adaptif') - avgIf(ort_kuyruk_arac, kontrol = 'sabit')) / avgIf(ort_kuyruk_arac, kontrol = 'sabit') * 100, 1) AS kuyruk_degisim_yuzde,\n round(avgIf(ort_seyahat_s, kontrol = 'sabit'), 1) AS seyahat_sabit_s, round(avgIf(ort_seyahat_s, kontrol = 'adaptif'), 1) AS seyahat_adaptif_s, round((avgIf(ort_seyahat_s, kontrol = 'adaptif') - avgIf(ort_seyahat_s, kontrol = 'sabit')) / avgIf(ort_seyahat_s, kontrol = 'sabit') * 100, 1) AS seyahat_degisim_yuzde,\n round(avgIf(tamamlanan_arac, kontrol = 'sabit')) AS throughput_sabit, round(avgIf(tamamlanan_arac, kontrol = 'adaptif')) AS throughput_adaptif, round((avgIf(tamamlanan_arac, kontrol = 'adaptif') - avgIf(tamamlanan_arac, kontrol = 'sabit')) / avgIf(tamamlanan_arac, kontrol = 'sabit') * 100, 1) AS throughput_degisim_yuzde,\n round((avgIf(ort_hiz_ms, kontrol = 'adaptif') - avgIf(ort_hiz_ms, kontrol = 'sabit')) / avgIf(ort_hiz_ms, kontrol = 'sabit') * 100, 1) AS hiz_degisim_yuzde, round((avgIf(ort_durus_sayisi, kontrol = 'adaptif') - avgIf(ort_durus_sayisi, kontrol = 'sabit')) / avgIf(ort_durus_sayisi, kontrol = 'sabit') * 100, 1) AS durus_degisim_yuzde, round((avgIf(ort_co2_g, kontrol = 'adaptif') - avgIf(ort_co2_g, kontrol = 'sabit')) / avgIf(ort_co2_g, kontrol = 'sabit') * 100, 1) AS co2_degisim_yuzde\nFROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
+          "rawSql": "SELECT senaryo, round(avgIf(ort_bekleme_s, kontrol = 'sabit'), 1) AS bekleme_sabit, round(avgIf(ort_bekleme_s, kontrol = 'adaptif'), 1) AS bekleme_esik, round(avgIf(ort_bekleme_s, kontrol = 'madqn'), 1) AS bekleme_madqn, round((avgIf(ort_bekleme_s, kontrol = 'adaptif') - avgIf(ort_bekleme_s, kontrol = 'sabit')) / avgIf(ort_bekleme_s, kontrol = 'sabit') * 100, 1) AS bekleme_esik_yuzde, round((avgIf(ort_bekleme_s, kontrol = 'madqn') - avgIf(ort_bekleme_s, kontrol = 'sabit')) / avgIf(ort_bekleme_s, kontrol = 'sabit') * 100, 1) AS bekleme_madqn_yuzde, round(avgIf(ort_kuyruk_arac, kontrol = 'sabit'), 1) AS kuyruk_sabit, round(avgIf(ort_kuyruk_arac, kontrol = 'adaptif'), 1) AS kuyruk_esik, round(avgIf(ort_kuyruk_arac, kontrol = 'madqn'), 1) AS kuyruk_madqn, round((avgIf(ort_kuyruk_arac, kontrol = 'adaptif') - avgIf(ort_kuyruk_arac, kontrol = 'sabit')) / avgIf(ort_kuyruk_arac, kontrol = 'sabit') * 100, 1) AS kuyruk_esik_yuzde, round((avgIf(ort_kuyruk_arac, kontrol = 'madqn') - avgIf(ort_kuyruk_arac, kontrol = 'sabit')) / avgIf(ort_kuyruk_arac, kontrol = 'sabit') * 100, 1) AS kuyruk_madqn_yuzde, round(avgIf(ort_seyahat_s, kontrol = 'sabit'), 1) AS seyahat_sabit, round(avgIf(ort_seyahat_s, kontrol = 'adaptif'), 1) AS seyahat_esik, round(avgIf(ort_seyahat_s, kontrol = 'madqn'), 1) AS seyahat_madqn, round((avgIf(ort_seyahat_s, kontrol = 'adaptif') - avgIf(ort_seyahat_s, kontrol = 'sabit')) / avgIf(ort_seyahat_s, kontrol = 'sabit') * 100, 1) AS seyahat_esik_yuzde, round((avgIf(ort_seyahat_s, kontrol = 'madqn') - avgIf(ort_seyahat_s, kontrol = 'sabit')) / avgIf(ort_seyahat_s, kontrol = 'sabit') * 100, 1) AS seyahat_madqn_yuzde, round(avgIf(tamamlanan_arac, kontrol = 'sabit'), 0) AS throughput_sabit, round(avgIf(tamamlanan_arac, kontrol = 'adaptif'), 0) AS throughput_esik, round(avgIf(tamamlanan_arac, kontrol = 'madqn'), 0) AS throughput_madqn, round((avgIf(tamamlanan_arac, kontrol = 'adaptif') - avgIf(tamamlanan_arac, kontrol = 'sabit')) / avgIf(tamamlanan_arac, kontrol = 'sabit') * 100, 1) AS throughput_esik_yuzde, round((avgIf(tamamlanan_arac, kontrol = 'madqn') - avgIf(tamamlanan_arac, kontrol = 'sabit')) / avgIf(tamamlanan_arac, kontrol = 'sabit') * 100, 1) AS throughput_madqn_yuzde, round(avgIf(ort_hiz_ms * 3.6, kontrol = 'sabit'), 1) AS hiz_sabit, round(avgIf(ort_hiz_ms * 3.6, kontrol = 'adaptif'), 1) AS hiz_esik, round(avgIf(ort_hiz_ms * 3.6, kontrol = 'madqn'), 1) AS hiz_madqn, round((avgIf(ort_hiz_ms * 3.6, kontrol = 'adaptif') - avgIf(ort_hiz_ms * 3.6, kontrol = 'sabit')) / avgIf(ort_hiz_ms * 3.6, kontrol = 'sabit') * 100, 1) AS hiz_esik_yuzde, round((avgIf(ort_hiz_ms * 3.6, kontrol = 'madqn') - avgIf(ort_hiz_ms * 3.6, kontrol = 'sabit')) / avgIf(ort_hiz_ms * 3.6, kontrol = 'sabit') * 100, 1) AS hiz_madqn_yuzde, round(avgIf(ort_durus_sayisi, kontrol = 'sabit'), 2) AS durus_sabit, round(avgIf(ort_durus_sayisi, kontrol = 'adaptif'), 2) AS durus_esik, round(avgIf(ort_durus_sayisi, kontrol = 'madqn'), 2) AS durus_madqn, round((avgIf(ort_durus_sayisi, kontrol = 'adaptif') - avgIf(ort_durus_sayisi, kontrol = 'sabit')) / avgIf(ort_durus_sayisi, kontrol = 'sabit') * 100, 1) AS durus_esik_yuzde, round((avgIf(ort_durus_sayisi, kontrol = 'madqn') - avgIf(ort_durus_sayisi, kontrol = 'sabit')) / avgIf(ort_durus_sayisi, kontrol = 'sabit') * 100, 1) AS durus_madqn_yuzde\nFROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
           "refId": "A"
         }
       ],
@@ -265,7 +265,7 @@
           "editorType": "sql",
           "format": 1,
           "queryType": "table",
-          "rawSql": "SELECT senaryo, avgIf(ort_bekleme_s, kontrol = 'sabit') AS Sabit, avgIf(ort_bekleme_s, kontrol = 'adaptif') AS Adaptif FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
+          "rawSql": "SELECT senaryo, avgIf(ort_bekleme_s, kontrol = 'sabit') AS Sabit, avgIf(ort_bekleme_s, kontrol = 'adaptif') AS Esik, avgIf(ort_bekleme_s, kontrol = 'madqn') AS MADQN FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
           "refId": "A"
         }
       ],
@@ -325,7 +325,7 @@
           "editorType": "sql",
           "format": 1,
           "queryType": "table",
-          "rawSql": "SELECT senaryo, avgIf(ort_kuyruk_arac, kontrol = 'sabit') AS Sabit, avgIf(ort_kuyruk_arac, kontrol = 'adaptif') AS Adaptif FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
+          "rawSql": "SELECT senaryo, avgIf(ort_kuyruk_arac, kontrol = 'sabit') AS Sabit, avgIf(ort_kuyruk_arac, kontrol = 'adaptif') AS Esik, avgIf(ort_kuyruk_arac, kontrol = 'madqn') AS MADQN FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
           "refId": "A"
         }
       ],
@@ -385,7 +385,7 @@
           "editorType": "sql",
           "format": 1,
           "queryType": "table",
-          "rawSql": "SELECT senaryo, avgIf(ort_seyahat_s, kontrol = 'sabit') AS Sabit, avgIf(ort_seyahat_s, kontrol = 'adaptif') AS Adaptif FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
+          "rawSql": "SELECT senaryo, avgIf(ort_seyahat_s, kontrol = 'sabit') AS Sabit, avgIf(ort_seyahat_s, kontrol = 'adaptif') AS Esik, avgIf(ort_seyahat_s, kontrol = 'madqn') AS MADQN FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
           "refId": "A"
         }
       ],
@@ -445,7 +445,7 @@
           "editorType": "sql",
           "format": 1,
           "queryType": "table",
-          "rawSql": "SELECT senaryo, avgIf(tamamlanan_arac, kontrol = 'sabit') AS Sabit, avgIf(tamamlanan_arac, kontrol = 'adaptif') AS Adaptif FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
+          "rawSql": "SELECT senaryo, avgIf(tamamlanan_arac, kontrol = 'sabit') AS Sabit, avgIf(tamamlanan_arac, kontrol = 'adaptif') AS Esik, avgIf(tamamlanan_arac, kontrol = 'madqn') AS MADQN FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
           "refId": "A"
         }
       ],
@@ -505,7 +505,7 @@
           "editorType": "sql",
           "format": 1,
           "queryType": "table",
-          "rawSql": "SELECT senaryo, avgIf(ort_hiz_ms * 3.6, kontrol = 'sabit') AS Sabit, avgIf(ort_hiz_ms * 3.6, kontrol = 'adaptif') AS Adaptif FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
+          "rawSql": "SELECT senaryo, avgIf(ort_hiz_ms * 3.6, kontrol = 'sabit') AS Sabit, avgIf(ort_hiz_ms * 3.6, kontrol = 'adaptif') AS Esik, avgIf(ort_hiz_ms * 3.6, kontrol = 'madqn') AS MADQN FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
           "refId": "A"
         }
       ],
@@ -565,7 +565,7 @@
           "editorType": "sql",
           "format": 1,
           "queryType": "table",
-          "rawSql": "SELECT senaryo, avgIf(ort_durus_sayisi, kontrol = 'sabit') AS Sabit, avgIf(ort_durus_sayisi, kontrol = 'adaptif') AS Adaptif FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
+          "rawSql": "SELECT senaryo, avgIf(ort_durus_sayisi, kontrol = 'sabit') AS Sabit, avgIf(ort_durus_sayisi, kontrol = 'adaptif') AS Esik, avgIf(ort_durus_sayisi, kontrol = 'madqn') AS MADQN FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
           "refId": "A"
         }
       ],
@@ -625,7 +625,7 @@
           "editorType": "sql",
           "format": 1,
           "queryType": "table",
-          "rawSql": "SELECT senaryo, avgIf(ort_co2_g, kontrol = 'sabit') AS Sabit, avgIf(ort_co2_g, kontrol = 'adaptif') AS Adaptif FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
+          "rawSql": "SELECT senaryo, avgIf(ort_co2_g, kontrol = 'sabit') AS Sabit, avgIf(ort_co2_g, kontrol = 'adaptif') AS Esik, avgIf(ort_co2_g, kontrol = 'madqn') AS MADQN FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
           "refId": "A"
         }
       ],
@@ -685,7 +685,7 @@
           "editorType": "sql",
           "format": 1,
           "queryType": "table",
-          "rawSql": "SELECT senaryo, avgIf(ort_gecikme_ms, kontrol = 'sabit') AS Sabit, avgIf(ort_gecikme_ms, kontrol = 'adaptif') AS Adaptif FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
+          "rawSql": "SELECT senaryo, avgIf(ort_gecikme_ms, kontrol = 'sabit') AS Sabit, avgIf(ort_gecikme_ms, kontrol = 'adaptif') AS Esik, avgIf(ort_gecikme_ms, kontrol = 'madqn') AS MADQN FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
           "refId": "A"
         }
       ],
@@ -745,7 +745,7 @@
           "editorType": "sql",
           "format": 1,
           "queryType": "table",
-          "rawSql": "SELECT senaryo, avgIf(plan_degisimi, kontrol = 'sabit') AS Sabit, avgIf(plan_degisimi, kontrol = 'adaptif') AS Adaptif FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
+          "rawSql": "SELECT senaryo, avgIf(plan_degisimi, kontrol = 'sabit') AS Sabit, avgIf(plan_degisimi, kontrol = 'adaptif') AS Esik, avgIf(plan_degisimi, kontrol = 'madqn') AS MADQN FROM (SELECT *, splitByChar('-', kosu_id)[2] AS senaryo FROM kosu_ozetleri FINAL WHERE kosu_id LIKE 'deney-%' AND splitByChar('-', kosu_id)[5] = (SELECT max(splitByChar('-', kosu_id)[5]) FROM kosu_ozetleri WHERE kosu_id LIKE 'deney-%')) GROUP BY senaryo ORDER BY senaryo",
           "refId": "A"
         }
       ],
